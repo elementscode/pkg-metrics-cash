@@ -52,9 +52,9 @@ Hooks:
 
 | Hook | Type | What it does |
 |---|---|---|
-| `authorize` | `(action: MetricsCashAction) => unknown` | Throws to refuse. With none passed, the page refuses. |
-| `cashByMonth` | `() => CashMonth[]` | Each month up to the running one: `{ month, endingCents, inCents, outCents }`. Money moved between two of the company's own accounts is neither cash in nor cash out. |
-| `incomeByMonth` | `() => IncomeMonth[]` | Each month's `{ month, revenueCents, expensesCents }`. |
+| `authorize` | `(action: MetricsCashAction) => unknown` | Throws to refuse. With none passed, the page refuses. The package waits for it, so it can read roles from the database. |
+| `cashByMonth` | `() => CashMonth[] \| Promise<CashMonth[]>` | Each month up to the running one: `{ month, endingCents, inCents, outCents }`. Money moved between two of the company's own accounts is neither cash in nor cash out. |
+| `incomeByMonth` | `() => IncomeMonth[] \| Promise<IncomeMonth[]>` | Each month's `{ month, revenueCents, expensesCents }`. |
 
 | `MetricsCashAction` | Guards |
 |---|---|
