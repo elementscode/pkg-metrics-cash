@@ -7,7 +7,7 @@ those rows.
 
 ## Integration
 
-Each block below is copied from the `services` reference app, where the
+Each block below is copied from the `services` scaffold, where the
 build type checks it.
 
 ### Install
@@ -114,7 +114,7 @@ import { SiteLayout } from "#app/shared/templates/site-layout";
 
 The page has one menu entry, in the list of the app's menu file,
 `app/shared/templates/site-layout/index.ehtml`. `audience` is a field of the
-`services` app's menu: the app shows the link to people with the finance
+`services` scaffold's menu: the app shows the link to people with the finance
 role.
 
 ```ts app/shared/templates/site-layout/index.ehtml
@@ -159,7 +159,7 @@ export function incomeByMonth(): IncomeMonth[] {
 
 `authorize` connects the package to the package that signs people in. The
 package passes the hook a `MetricsCashAction` and allows the action only
-when the hook returns `true`. The `services` app keeps one row for each
+when the hook returns `true`. The `services` scaffold keeps one row for each
 action in `app/shared/guard.ts`, and `@elements/auth` checks the signed-in
 user's roles. `FINANCE` is the app's list of role names,
 `["staff", "finance"]`.
