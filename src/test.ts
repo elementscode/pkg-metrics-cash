@@ -87,6 +87,48 @@ test("metrics-cash", () => {
     equal(read, false);
   });
 
+  test("an async authorize hook that refuses stops the load before the months are read", async () => {
+    let read = false;
+
+    configure({}, {
+      authorize: async () => {
+        await Promise.resolve();
+
+        throw new Error("refused after a wait");
+      },
+      cashByMonth: () => {
+        read = true;
+
+        return [];
+      },
+      incomeByMonth: () => [],
+    });
+
+    let message = "";
+
+    try {
+      await load(REQ, RES);
+    } catch (error) {
+      message = (error as Error).message;
+    }
+
+    equal(message, "refused after a wait");
+    equal(read, false);
+  });
+
+  test("the months of async hooks are waited for", async () => {
+    configure({}, {
+      authorize: async () => {},
+      cashByMonth: async () => burningCash(),
+      incomeByMonth: async () => income(),
+    });
+
+    const data = await load(REQ, RES);
+
+    equal(data.summary.cashCents, 60000000);
+    equal(data.summary.revenueRunRateCents, 180000000);
+  });
+
   test("a summary with no cashByMonth or incomeByMonth hook says which one to pass", () => {
     configure({}, { authorize: () => {} });
 

@@ -35,13 +35,13 @@ export interface MetricsCashHooks {
    * and went out during it. The package has no table of its own and reads
    * every cash number from this function.
    */
-  cashByMonth?: () => CashMonth[];
+  cashByMonth?: () => CashMonth[] | Promise<CashMonth[]>;
 
   /**
    * Returns the revenue and the expenses of each month, up to the month
    * that is running. The run rates are worked out from it.
    */
-  incomeByMonth?: () => IncomeMonth[];
+  incomeByMonth?: () => IncomeMonth[] | Promise<IncomeMonth[]>;
 }
 
 const DEFAULTS: Required<MetricsCashOptions> = {
@@ -71,8 +71,25 @@ export function metricsCashOptions(): Required<MetricsCashOptions> {
 }
 
 /**
+ * Returns the value of a hook that may be async. A hook the app passes can
+ * query the database, and the build then makes it async. The build awaits
+ * this call, so the functions that call hooks are written like the rest of
+ * the package, without `await`.
+ *
+ * @redirect to=settleAsync
+ */
+export function settle<T>(value: T | Promise<T>): T {
+  return value as T;
+}
+
+export async function settleAsync<T>(value: T | Promise<T>): Promise<T> {
+  return await value;
+}
+
+/**
  * Throws unless the app's `authorize` hook allows the current session to
- * take the action.
+ * take the action. The hook's answer is waited for, so a hook that reads
+ * the user's roles from the database refuses before anything is loaded.
  *
  * @server
  */
@@ -83,7 +100,7 @@ export function authorize(action: MetricsCashAction): void {
     );
   }
 
-  hooks.authorize(action);
+  settle(hooks.authorize(action));
 }
 
 /**
@@ -96,7 +113,7 @@ export function cashRows(): CashMonth[] {
     throw new Error("@elements/metrics-cash: pass a cashByMonth function to metricsCash.configure().");
   }
 
-  return hooks.cashByMonth();
+  return settle(hooks.cashByMonth());
 }
 
 /**
@@ -109,5 +126,5 @@ export function incomeRows(): IncomeMonth[] {
     throw new Error("@elements/metrics-cash: pass an incomeByMonth function to metricsCash.configure().");
   }
 
-  return hooks.incomeByMonth();
+  return settle(hooks.incomeByMonth());
 }
