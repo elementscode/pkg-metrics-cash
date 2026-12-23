@@ -10,11 +10,35 @@ export type Day = string;
 /** A calendar month in UTC, written "2026-12". */
 export type Month = string;
 
+/** One change of cash on a day, in whole cents: above zero cash came in, below zero it went out. */
+export interface CashMovement {
+  day: Day;
+  cents: number;
+}
+
+/**
+ * Everything that changed the company's cash, for cashByMonthOf().
+ *
+ * openings are the amounts of cash put on the books without being earned
+ * or spent: the balance a bank account held on the day the books began,
+ * and money the owners put in. An opening adds to the cash the company
+ * holds. It is not a cash movement, so it is never cash in and it never
+ * lowers a month's burn.
+ *
+ * movements are the cash the company took in and paid out.
+ */
+export interface CashHistory {
+  openings: CashMovement[];
+  movements: CashMovement[];
+}
+
 /**
  * The company's cash in one month, as the app's `cashByMonth` hook returns
  * it. Cash is what the bank and cash accounts hold less what the cards owe.
  * Money moved between two of the company's own accounts is neither cash in
- * nor cash out. Amounts are whole cents.
+ * nor cash out, and neither is an opening balance: an opening balance is
+ * in endingCents and in no month's inCents. cashByMonthOf() builds these
+ * rows from a CashHistory and keeps that rule. Amounts are whole cents.
  */
 export interface CashMonth {
   month: Month;
@@ -50,14 +74,14 @@ export interface BurnMonth {
 
   /** Cash out less cash in. Below zero, cash grew by that much. */
   netBurnCents: number;
-
-  /** Cash out, before any cash in is taken off. */
-  grossBurnCents: number;
   endingCents: number;
 
   /** False for the month that is still running, which no average counts. */
   complete: boolean;
 }
+
+/** A runway of fewer months than this is short. */
+export const SHORT_RUNWAY_MONTHS = 6;
 
 /** Whether the company is spending its cash or adding to it. */
 export enum RunwayState {
@@ -80,6 +104,9 @@ export interface BurningRunway {
 
   /** The day cash reaches zero at the average burn. */
   runsOutOn: Day;
+
+  /** True when the cash lasts less than SHORT_RUNWAY_MONTHS months, which a page draws as bad news. */
+  isShort: boolean;
 }
 
 /** The runway of a company whose cash is not going down. It has no end date. */

@@ -32,7 +32,7 @@ metricsCash.configure(config.metricsCash, {
   authorize: (action) => {
     switch (action) {
       case metricsCash.MetricsCashAction.Read:
-        requireFinance();
+        return isFinance();
     }
   },
   cashByMonth,
@@ -44,7 +44,6 @@ Options, from the app's `config.jsoc`:
 
 | Option | Type | Default | What it sets |
 |---|---|---|---|
-| `path` | `string` | `"/metrics/runway"` | Where the app routes the runway page. |
 | `monthPath` | `string` | `""` | The start of the link to one month's statements. The month, `2026-08`, is added to its end. Empty, a month is plain text. |
 | `currency` | `string` | `"USD"` | The currency every amount is written in. |
 
@@ -52,8 +51,8 @@ Hooks:
 
 | Hook | Type | What it does |
 |---|---|---|
-| `authorize` | `(action: MetricsCashAction) => unknown` | Throws to refuse. With none passed, the page refuses. The package waits for it, so it can read roles from the database. |
-| `cashByMonth` | `() => CashMonth[] \| Promise<CashMonth[]>` | Each month up to the running one: `{ month, endingCents, inCents, outCents }`. Money moved between two of the company's own accounts is neither cash in nor cash out. |
+| `authorize` | `(action: MetricsCashAction) => boolean \| Promise<boolean>` | Returns `true` to allow the action. `false`, no return value or a throw refuses. With none passed, the page refuses. The package waits for it, so it can read roles from the database. A hook may throw `AuthError` so a person who is not signed in is sent to sign in. |
+| `cashByMonth` | `() => CashMonth[] \| Promise<CashMonth[]>` | Each month up to the running one: `{ month, endingCents, inCents, outCents }`. Money moved between two of the company's own accounts is neither cash in nor cash out, and neither is an opening balance. `cashByMonthOf` builds the rows from openings and movements and keeps that rule. |
 | `incomeByMonth` | `() => IncomeMonth[] \| Promise<IncomeMonth[]>` | Each month's `{ month, revenueCents, expensesCents }`. |
 
 | `MetricsCashAction` | Guards |
@@ -67,7 +66,6 @@ Server functions, which call the hooks:
 | Function | Returns |
 |---|---|
 | `cashSummary(asOf?)` | `CashSummary`: every number below, for a day. |
-| `runway(asOf?)` | `Runway \| null`: the runway on a day. |
 | `today()` | Today as a UTC day. |
 
 Pure functions, which take rows:
@@ -75,10 +73,10 @@ Pure functions, which take rows:
 | Function | Returns |
 |---|---|
 | `netBurnOf(month)` | Cash out less cash in, in cents. |
-| `grossBurnOf(month)` | Cash out, in cents. |
+| `cashByMonthOf(history, lastMonth)` | `CashMonth[]` from a `CashHistory`, which is `{ openings, movements }`, each a list of `{ day, cents }`. A movement is cash in or cash out of its month. An opening is the balance an account held when the books began, or money the owners put in: it adds to the month's ending cash and is no month's cash in, so it never lowers a burn. |
 | `burnByMonthOf(cash, asOf)` | `BurnMonth[]`: starting cash, cash in, cash out, net burn and ending cash of each month. |
 | `averageBurnOf(months, count?)` | The average net burn of the last complete months, or null. |
-| `runwayOf(cashCents, averageBurnCents, asOf)` | `Runway`: `Burning` with `months` and `runsOutOn`, or `NotBurning`. |
+| `runwayOf(cashCents, averageBurnCents, asOf)` | `Runway`: `Burning` with `months`, `runsOutOn` and `isShort`, or `NotBurning`. `isShort` is true for fewer than `SHORT_RUNWAY_MONTHS` (6) months. |
 | `revenueRunRateOf(income, asOf)` | The last complete month's revenue times 12, or null. |
 | `expenseRunRateOf(income, asOf)` | The last complete month's expenses times 12, or null. |
 | `cashFlowPositiveOf(months)` | `CashFlowPositive`: `Positive` with `since`, `Projected` with `month`, or `Unknown`. |
@@ -96,7 +94,7 @@ Pure functions, which take rows:
 
 | Folder | Tag | Data type | Route in an app | `load` checks |
 |---|---|---|---|---|
-| `pages/runway` | `<Runway>` | `RunwayData` | `<path>` | `MetricsCashAction.Read` |
+| `pages/runway` | `<Runway>` | `RunwayData` | A path the app chooses, such as `/metrics/runway` | `MetricsCashAction.Read` |
 
 ```ts
 // app/pages/metrics/runway/index.ts

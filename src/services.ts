@@ -1,6 +1,6 @@
 import { cashRows, incomeRows } from "./configure";
 import { cashSummaryOf, dayOf } from "./metrics";
-import { CashSummary, Day, Runway } from "./models";
+import { CashSummary, Day } from "./models";
 
 /**
  * Each function here asks the app's hooks for the months and returns one
@@ -26,14 +26,4 @@ export function today(): Day {
  */
 export function cashSummary(asOf: Day = today()): CashSummary {
   return cashSummaryOf(cashRows(), incomeRows(), asOf);
-}
-
-/**
- * How long cash lasts at the average net burn of the last three complete
- * months. Null when no month is complete.
- *
- * @server
- */
-export function runway(asOf: Day = today()): Runway | null {
-  return cashSummary(asOf).runway;
 }

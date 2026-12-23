@@ -7,14 +7,14 @@ export {
   addMonthsToDay,
   averageBurnOf,
   burnByMonthOf,
+  cashByMonthOf,
   cashFlowPositiveOf,
   cashSummaryOf,
   dayOf,
   expenseRunRateOf,
-  grossBurnOf,
   monthOf,
   netBurnOf,
   revenueRunRateOf,
   runwayOf,
 } from "./metrics";
-export { cashSummary, runway, today } from "./services";
+export { cashSummary, today } from "./services";

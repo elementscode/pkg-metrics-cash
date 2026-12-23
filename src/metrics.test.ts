@@ -5,10 +5,10 @@ import {
   addMonthsToDay,
   averageBurnOf,
   burnByMonthOf,
+  cashByMonthOf,
   cashFlowPositiveOf,
   cashSummaryOf,
   expenseRunRateOf,
-  grossBurnOf,
   netBurnOf,
   revenueRunRateOf,
   runwayOf,
@@ -54,9 +54,58 @@ test("the day and month arithmetic follows the calendar", () => {
   equal(addDays("2026-12-31", 1), "2027-01-01");
 });
 
-test("net burn is cash out less cash in, and gross burn is cash out", () => {
+test("an opening balance is cash the company holds and is no month's cash in", () => {
+  // The books begin on March 10 with $500,000 in the bank. In March
+  // $20,000 came in and $120,000 went out, and April had no movement.
+  const months = cashByMonthOf(
+    {
+      openings: [{ day: "2026-03-10", cents: 50000000 }],
+      movements: [
+        { day: "2026-03-12", cents: 2000000 },
+        { day: "2026-03-28", cents: -12000000 },
+      ],
+    },
+    "2026-04",
+  );
+
+  equal(months, [
+    { month: "2026-03", endingCents: 40000000, inCents: 2000000, outCents: 12000000 },
+    { month: "2026-04", endingCents: 40000000, inCents: 0, outCents: 0 },
+  ]);
+
+  // March burned $100,000, not less the $500,000 it opened with, and it started with the opening balance.
+  const burn = burnByMonthOf(months, "2026-05-02");
+
+  equal(burn[0].netBurnCents, 10000000);
+  equal(burn[0].startingCents, 50000000);
+  equal(averageBurnOf(burn), 5000000);
+});
+
+test("money owners put in later adds to cash and is not cash in", () => {
+  const months = cashByMonthOf(
+    {
+      openings: [
+        { day: "2026-01-05", cents: 10000000 },
+        { day: "2026-03-02", cents: 90000000 },
+      ],
+      movements: [{ day: "2026-02-15", cents: -4000000 }],
+    },
+    "2026-03",
+  );
+
+  equal(months.map((each) => [each.month, each.endingCents, each.inCents, each.outCents]), [
+    ["2026-01", 10000000, 0, 0],
+    ["2026-02", 6000000, 0, 4000000],
+    ["2026-03", 96000000, 0, 0],
+  ]);
+});
+
+test("a history with no opening and no movement has no month", () => {
+  equal(cashByMonthOf({ openings: [], movements: [] }, "2026-04"), []);
+});
+
+test("net burn is cash out less cash in", () => {
   equal(netBurnOf(month("2026-04", 800000, 20000, 120000)), 10000000);
-  equal(grossBurnOf(month("2026-04", 800000, 20000, 120000)), 12000000);
 
   // Cash grew by $60,000, so the net burn is below zero.
   equal(netBurnOf(month("2026-11", 580000, 180000, 120000)), -6000000);
@@ -99,6 +148,7 @@ test("a burning company has a runway in months and the day cash runs out", () =>
     averageBurnCents: 10000000,
     months: 6,
     runsOutOn: "2026-12-30",
+    isShort: false,
   });
 
   // $250,000 at $100,000 a month is two and a half months: two months
@@ -108,6 +158,7 @@ test("a burning company has a runway in months and the day cash runs out", () =>
     averageBurnCents: 10000000,
     months: 2.5,
     runsOutOn: "2026-04-15",
+    isShort: true,
   });
 });
 
@@ -117,6 +168,7 @@ test("a company with no cash left runs out on the day itself", () => {
     averageBurnCents: 10000000,
     months: 0,
     runsOutOn: "2026-06-30",
+    isShort: true,
   });
 });
 
@@ -190,6 +242,7 @@ test("the summary of a burning company has its runway and the day cash runs out"
     averageBurnCents: 10000000,
     months: 6,
     runsOutOn: "2027-01-10",
+    isShort: false,
   });
 
   equal(summary.revenueRunRateCents, 24000000);

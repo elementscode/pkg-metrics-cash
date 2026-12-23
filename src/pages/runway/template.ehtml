@@ -12,9 +12,6 @@ import { CashChart } from "../../templates/cash-chart";
 
 type Tone = "good" | "bad" | "neutral";
 
-/* A runway shorter than this many months is drawn as bad news. */
-const SHORT_RUNWAY_MONTHS = 6;
-
 /* A click on a month opens that month's statements, when the app gave a link. */
 function openMonth(data: RunwayData, month: string): void {
   if (data.monthPath === "") {
@@ -167,7 +164,7 @@ function runwayTone(summary: CashSummary): Tone {
     return "good";
   }
 
-  return runway.months < SHORT_RUNWAY_MONTHS ? "bad" : "neutral";
+  return runway.isShort ? "bad" : "neutral";
 }
 
 function runRateValue(data: RunwayData): string {
@@ -234,7 +231,7 @@ function newestFirst(months: BurnMonth[]): BurnMonth[] {
       <p class="lede">Cash as of {dayName(data.summary.asOf)}. {cashFlowLine(data.summary)}</p>
     </header>
 
-    <div class="metrics-cash-stats">
+    <div class="stat-cards">
       <StatCard
         label="Cash"
         value={money(data.summary.cashCents, data.currency)}

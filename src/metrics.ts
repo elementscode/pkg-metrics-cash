@@ -2,6 +2,7 @@ import {
   BurnMonth,
   CashFlowPositive,
   CashFlowState,
+  CashHistory,
   CashMonth,
   CashSummary,
   Day,
@@ -9,6 +10,7 @@ import {
   Month,
   Runway,
   RunwayState,
+  SHORT_RUNWAY_MONTHS,
 } from "./models";
 
 /*
@@ -70,9 +72,57 @@ export function netBurnOf(month: CashMonth): number {
   return month.outCents - month.inCents;
 }
 
-/** The gross burn of a month: cash out, with no cash in taken off. */
-export function grossBurnOf(month: CashMonth): number {
-  return month.outCents;
+/**
+ * The cash of each month from a cash history, the oldest first, from the
+ * month of the first opening or movement to lastMonth. A month with
+ * neither ends with the cash of the month before.
+ *
+ * A movement is cash in or cash out of its month. An opening adds to the
+ * month's ending cash and to no month's cash in, so the balance the books
+ * began with never lowers a burn.
+ */
+export function cashByMonthOf(history: CashHistory, lastMonth: Month): CashMonth[] {
+  const moved = new Map<Month, { inCents: number; outCents: number; openedCents: number }>();
+  let firstMonth = "";
+
+  function monthRow(day: Day): { inCents: number; outCents: number; openedCents: number } {
+    const month = monthOf(day);
+    const found = moved.get(month) ?? { inCents: 0, outCents: 0, openedCents: 0 };
+
+    moved.set(month, found);
+
+    if (firstMonth === "" || month < firstMonth) {
+      firstMonth = month;
+    }
+
+    return found;
+  }
+
+  for (const opening of history.openings) {
+    monthRow(opening.day).openedCents += opening.cents;
+  }
+
+  for (const movement of history.movements) {
+    const row = monthRow(movement.day);
+
+    if (movement.cents > 0) {
+      row.inCents += movement.cents;
+    } else {
+      row.outCents -= movement.cents;
+    }
+  }
+
+  const months: CashMonth[] = [];
+  let endingCents = 0;
+
+  for (let month = firstMonth; month !== "" && month <= lastMonth; month = addMonths(month, 1)) {
+    const found = moved.get(month) ?? { inCents: 0, outCents: 0, openedCents: 0 };
+
+    endingCents += found.openedCents + found.inCents - found.outCents;
+    months.push({ month, endingCents, inCents: found.inCents, outCents: found.outCents });
+  }
+
+  return months;
 }
 
 /**
@@ -90,7 +140,6 @@ export function burnByMonthOf(cash: CashMonth[], asOf: Day): BurnMonth[] {
       inCents: each.inCents,
       outCents: each.outCents,
       netBurnCents: netBurnOf(each),
-      grossBurnCents: grossBurnOf(each),
       endingCents: each.endingCents,
       complete: each.month < current,
     };
@@ -135,12 +184,14 @@ export function runwayOf(cashCents: number, averageBurnCents: number, asOf: Day)
   const exact = Math.max(cashCents, 0) / averageBurnCents;
   const whole = Math.floor(exact);
   const days = Math.round((exact - whole) * 30);
+  const months = Math.round(exact * 10) / 10;
 
   return {
     state: RunwayState.Burning,
     averageBurnCents,
-    months: Math.round(exact * 10) / 10,
+    months,
     runsOutOn: addDays(addMonthsToDay(asOf, whole), days),
+    isShort: months < SHORT_RUNWAY_MONTHS,
   };
 }
 

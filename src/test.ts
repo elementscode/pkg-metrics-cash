@@ -4,7 +4,7 @@ import { dayOf, addMonths, monthOf } from "./metrics";
 import { CashMonth, IncomeMonth, MetricsCashAction, RunwayState } from "./models";
 import load from "./pages/runway";
 import { Runway as RunwayPage } from "./pages/runway/template";
-import { cashSummary, runway } from "./services";
+import { cashSummary } from "./services";
 
 /* A page's load function is given a request and a response. The runway page uses neither. */
 const REQ = {} as Request;
@@ -118,7 +118,7 @@ test("metrics-cash", () => {
 
   test("the months of async hooks are waited for", async () => {
     configure({}, {
-      authorize: async () => {},
+      authorize: async () => true,
       cashByMonth: async () => burningCash(),
       incomeByMonth: async () => income(),
     });
@@ -130,7 +130,7 @@ test("metrics-cash", () => {
   });
 
   test("a summary with no cashByMonth or incomeByMonth hook says which one to pass", () => {
-    configure({}, { authorize: () => {} });
+    configure({}, { authorize: () => true });
 
     let message = "";
 
@@ -142,7 +142,7 @@ test("metrics-cash", () => {
 
     equal(message.includes("pass a cashByMonth function"), true);
 
-    configure({}, { authorize: () => {}, cashByMonth: () => [] });
+    configure({}, { authorize: () => true, cashByMonth: () => [] });
 
     try {
       cashSummary();
@@ -162,16 +162,66 @@ test("metrics-cash", () => {
     equal(summary.averageBurnCents, 10000000);
     equal(summary.revenueRunRateCents, 180000000);
 
-    const found = runway();
+    const found = summary.runway;
 
     equal(found?.state, RunwayState.Burning);
     equal(found?.state === RunwayState.Burning && found.months, 6);
+    equal(found?.state === RunwayState.Burning && found.isShort, false);
+  });
+
+  /* The name of what the runway page's load throws, or "" when it returns. */
+  async function loadErrorName(): Promise<string> {
+    try {
+      await load(REQ, RES);
+    } catch (error) {
+      return (error as Error).name;
+    }
+
+    return "";
+  }
+
+  test("an authorize hook that returns nothing is refused", async () => {
+    configure({}, {
+      authorize: (() => {}) as unknown as () => boolean,
+      cashByMonth: burningCash,
+      incomeByMonth: income,
+    });
+
+    equal(await loadErrorName(), "ForbiddenError");
+  });
+
+  test("an async authorize hook that returns true is allowed", async () => {
+    configure({}, {
+      authorize: async () => {
+        await Promise.resolve();
+
+        return true;
+      },
+      cashByMonth: burningCash,
+      incomeByMonth: income,
+    });
+
+    equal(await loadErrorName(), "");
+  });
+
+  test("an async authorize hook that returns false is refused", async () => {
+    configure({}, {
+      authorize: async () => {
+        await Promise.resolve();
+
+        return false;
+      },
+      cashByMonth: burningCash,
+      incomeByMonth: income,
+    });
+
+    equal(await loadErrorName(), "ForbiddenError");
   });
 
   test("the runway page of a burning company says how many months are left and the day", () => {
     configure(
       { monthPath: "/books/statements?span=month&period=" },
-      { authorize: () => {}, cashByMonth: burningCash, incomeByMonth: income },
+      { authorize: () => true, cashByMonth: burningCash, incomeByMonth: income },
     );
 
     const data = load(REQ, RES);
@@ -192,7 +242,7 @@ test("metrics-cash", () => {
   });
 
   test("the runway page of a growing company says it is not burning, with no months and no day", () => {
-    configure({}, { authorize: () => {}, cashByMonth: growingCash, incomeByMonth: income });
+    configure({}, { authorize: () => true, cashByMonth: growingCash, incomeByMonth: income });
 
     const data = load(REQ, RES);
 
@@ -216,7 +266,7 @@ test("metrics-cash", () => {
       cash.push({ month: monthsAgo(back), endingCents: 60000000, inCents: 100, outCents: 100 });
     }
 
-    configure({}, { authorize: () => {}, cashByMonth: () => cash, incomeByMonth: () => [] });
+    configure({}, { authorize: () => true, cashByMonth: () => cash, incomeByMonth: () => [] });
 
     const data = load(REQ, RES);
 
@@ -226,7 +276,7 @@ test("metrics-cash", () => {
   });
 
   test("the runway page of a company with no months says so", () => {
-    configure({}, { authorize: () => {}, cashByMonth: () => [], incomeByMonth: () => [] });
+    configure({}, { authorize: () => true, cashByMonth: () => [], incomeByMonth: () => [] });
 
     const page = new RunwayPage({ data: load(REQ, RES) }).toHtml();
 

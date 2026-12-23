@@ -5,9 +5,6 @@ import { CashMonth, IncomeMonth, MetricsCashAction } from "./models";
  * Plain values from the app's config.jsoc, passed as `config.metricsCash`.
  */
 export interface MetricsCashOptions {
-  /** The path the app routes the runway page at. */
-  path?: string;
-
   /**
    * The start of the link to one month's statements, such as
    * "/books/statements?span=month&period=". The month, "2026-08", is added
@@ -24,10 +21,11 @@ export interface MetricsCashOptions {
 export interface MetricsCashHooks {
   /**
    * Decides whether the current session may take an action. It is given
-   * the action and throws to refuse. The runway page's load calls it first
-   * with `MetricsCashAction.Read`. With no `authorize` passed, it refuses.
+   * the action and returns true to allow it. Any other result refuses:
+   * false, nothing, or a throw. The runway page's load calls it first with
+   * `MetricsCashAction.Read`. With no `authorize` passed, it refuses.
    */
-  authorize?: (action: MetricsCashAction) => unknown;
+  authorize?: (action: MetricsCashAction) => boolean | Promise<boolean>;
 
   /**
    * Returns the company's cash month by month, up to the month that is
@@ -45,7 +43,6 @@ export interface MetricsCashHooks {
 }
 
 const DEFAULTS: Required<MetricsCashOptions> = {
-  path: "/metrics/runway",
   monthPath: "",
   currency: "USD",
 };
@@ -87,9 +84,12 @@ export async function settleAsync<T>(value: T | Promise<T>): Promise<T> {
 }
 
 /**
- * Throws unless the app's `authorize` hook allows the current session to
- * take the action. The hook's answer is waited for, so a hook that reads
- * the user's roles from the database refuses before anything is loaded.
+ * Throws unless the app's `authorize` hook returns true for the action.
+ * The hook's answer is waited for, so a hook that reads the user's roles
+ * from the database refuses before anything is loaded. A hook that
+ * returns false or nothing is refused with ForbiddenError, and an error
+ * the hook throws, such as AuthError for a person who is not signed in,
+ * is passed on unchanged.
  *
  * @server
  */
@@ -100,7 +100,9 @@ export function authorize(action: MetricsCashAction): void {
     );
   }
 
-  settle(hooks.authorize(action));
+  if (settle(hooks.authorize(action)) !== true) {
+    throw new ForbiddenError();
+  }
 }
 
 /**

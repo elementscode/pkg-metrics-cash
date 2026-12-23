@@ -1,13 +1,6 @@
 /* Rules go in the templates layer, so an app's overrides layer restyles
    them without editing the package. Only @elements/ui tokens are used. */
 @layer templates {
-  /* The four numbers at the top, in a row that wraps on a narrow screen. */
-  .metrics-cash-stats {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
-    gap: var(--space-4);
-  }
-
   /* The cash chart beside the burn chart. */
   .metrics-cash-charts {
     display: grid;
