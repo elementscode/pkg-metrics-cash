@@ -1,0 +1,194 @@
+import { Request, Response, test, equal } from "@elements/app";
+import { configure } from "./configure";
+import { dayOf, addMonths, monthOf } from "./metrics";
+import { CashMonth, IncomeMonth, MetricsCashAction, RunwayState } from "./models";
+import load from "./pages/runway";
+import { Runway as RunwayPage } from "./pages/runway/template";
+import { cashSummary, runway } from "./services";
+
+/* A page's load function is given a request and a response. The runway page uses neither. */
+const REQ = {} as Request;
+const RES = {} as Response;
+
+/* The month a number of months before this one. The load reads today's date. */
+function monthsAgo(count: number): string {
+  return addMonths(monthOf(dayOf(new Date())), -count);
+}
+
+/* Three complete months that each burn $100,000, down to $600,000, and this month with no movement. */
+function burningCash(): CashMonth[] {
+  return [
+    { month: monthsAgo(3), endingCents: 80000000, inCents: 2000000, outCents: 12000000 },
+    { month: monthsAgo(2), endingCents: 70000000, inCents: 2000000, outCents: 12000000 },
+    { month: monthsAgo(1), endingCents: 60000000, inCents: 2000000, outCents: 12000000 },
+    { month: monthsAgo(0), endingCents: 60000000, inCents: 0, outCents: 0 },
+  ];
+}
+
+/* Three complete months that each add $40,000, up to $600,000. */
+function growingCash(): CashMonth[] {
+  return [
+    { month: monthsAgo(3), endingCents: 52000000, inCents: 16000000, outCents: 12000000 },
+    { month: monthsAgo(2), endingCents: 56000000, inCents: 16000000, outCents: 12000000 },
+    { month: monthsAgo(1), endingCents: 60000000, inCents: 16000000, outCents: 12000000 },
+    { month: monthsAgo(0), endingCents: 60000000, inCents: 0, outCents: 0 },
+  ];
+}
+
+function income(): IncomeMonth[] {
+  return [{ month: monthsAgo(1), revenueCents: 15000000, expensesCents: 13000000 }];
+}
+
+/* The tests are nested in one block so they run one after another: they
+   share the hooks that configure() sets. */
+test("metrics-cash", () => {
+  test("the runway page's load refuses when the app passed no authorize hook", () => {
+    configure();
+
+    let message = "";
+
+    try {
+      load(REQ, RES);
+    } catch (error) {
+      message = (error as Error).message;
+    }
+
+    equal(message.includes("pass an authorize function"), true);
+  });
+
+  test("the runway page's load passes MetricsCashAction.Read and stops when the hook throws", () => {
+    const asked: MetricsCashAction[] = [];
+    let read = false;
+
+    configure({}, {
+      authorize: (action) => {
+        asked.push(action);
+
+        throw new Error("refused");
+      },
+      cashByMonth: () => {
+        read = true;
+
+        return [];
+      },
+      incomeByMonth: () => [],
+    });
+
+    let message = "";
+
+    try {
+      load(REQ, RES);
+    } catch (error) {
+      message = (error as Error).message;
+    }
+
+    equal(message, "refused");
+    equal(asked, [MetricsCashAction.Read]);
+    equal(read, false);
+  });
+
+  test("a summary with no cashByMonth or incomeByMonth hook says which one to pass", () => {
+    configure({}, { authorize: () => {} });
+
+    let message = "";
+
+    try {
+      cashSummary();
+    } catch (error) {
+      message = (error as Error).message;
+    }
+
+    equal(message.includes("pass a cashByMonth function"), true);
+
+    configure({}, { authorize: () => {}, cashByMonth: () => [] });
+
+    try {
+      cashSummary();
+    } catch (error) {
+      message = (error as Error).message;
+    }
+
+    equal(message.includes("pass an incomeByMonth function"), true);
+  });
+
+  test("the services read the months from the app's hooks", () => {
+    configure({}, { cashByMonth: burningCash, incomeByMonth: income });
+
+    const summary = cashSummary();
+
+    equal(summary.cashCents, 60000000);
+    equal(summary.averageBurnCents, 10000000);
+    equal(summary.revenueRunRateCents, 180000000);
+
+    const found = runway();
+
+    equal(found?.state, RunwayState.Burning);
+    equal(found?.state === RunwayState.Burning && found.months, 6);
+  });
+
+  test("the runway page of a burning company says how many months are left and the day", () => {
+    configure(
+      { monthPath: "/books/statements?span=month&period=" },
+      { authorize: () => {}, cashByMonth: burningCash, incomeByMonth: income },
+    );
+
+    const data = load(REQ, RES);
+
+    equal(data.title, "Runway");
+    equal(data.summary.months.length, 4);
+
+    const page = new RunwayPage({ data }).toHtml();
+
+    equal(page.includes("<h1>Runway</h1>"), true);
+    equal(page.includes("$600,000"), true);
+    equal(page.includes("6 months"), true);
+    equal(page.includes("Cash runs out on"), true);
+    equal(page.includes("Cash fell by $100,000"), true);
+    equal(page.includes("$1,800,000"), true);
+    equal(page.includes(`/books/statements?span=month&amp;period=${monthsAgo(1)}`), true);
+    equal(page.includes("Not burning"), false);
+  });
+
+  test("the runway page of a growing company says it is not burning, with no months and no day", () => {
+    configure({}, { authorize: () => {}, cashByMonth: growingCash, incomeByMonth: income });
+
+    const data = load(REQ, RES);
+
+    equal(data.summary.runway, { state: RunwayState.NotBurning, averageBurnCents: -4000000 });
+
+    const page = new RunwayPage({ data }).toHtml();
+
+    equal(page.includes("Not burning"), true);
+    equal(page.includes("Cash grows $40,000 a month, so it does not run out"), true);
+    equal(page.includes("Cash runs out on"), false);
+    equal(page.includes("Cash-flow positive since"), true);
+
+    // With no monthPath option a month is plain text.
+    equal(page.includes("<a href"), false);
+  });
+
+  test("the runway page shows the last twelve months", () => {
+    const cash: CashMonth[] = [];
+
+    for (let back = 15; back >= 0; back -= 1) {
+      cash.push({ month: monthsAgo(back), endingCents: 60000000, inCents: 100, outCents: 100 });
+    }
+
+    configure({}, { authorize: () => {}, cashByMonth: () => cash, incomeByMonth: () => [] });
+
+    const data = load(REQ, RES);
+
+    equal(data.summary.months.length, 12);
+    equal(data.summary.months[0].month, monthsAgo(11));
+    equal(data.summary.months[11].month, monthsAgo(0));
+  });
+
+  test("the runway page of a company with no months says so", () => {
+    configure({}, { authorize: () => {}, cashByMonth: () => [], incomeByMonth: () => [] });
+
+    const page = new RunwayPage({ data: load(REQ, RES) }).toHtml();
+
+    equal(page.includes("No cash yet."), true);
+    equal(page.includes("No month yet"), true);
+  });
+});
