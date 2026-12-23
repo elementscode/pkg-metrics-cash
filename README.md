@@ -7,10 +7,10 @@ those rows.
 
 ## Definitions
 
-- **Cash** is what the bank and cash accounts hold less what the cards owe.
+- **Cash** is the balance of the cash accounts in the app's books, as the
+  `cashByMonth` hook returns it.
 - **Net burn** of a month is cash out less cash in. Below zero, cash grew by
   that much.
-- **Gross burn** of a month is cash out.
 - **Average burn** is the average net burn of the last three complete months.
   The month that is running is not counted.
 - **Runway** is cash divided by the average burn, with the day cash reaches
@@ -77,6 +77,7 @@ Pure functions, which take rows:
 | `burnByMonthOf(cash, asOf)` | `BurnMonth[]`: starting cash, cash in, cash out, net burn and ending cash of each month. |
 | `averageBurnOf(months, count?)` | The average net burn of the last complete months, or null. |
 | `runwayOf(cashCents, averageBurnCents, asOf)` | `Runway`: `Burning` with `months`, `runsOutOn` and `isShort`, or `NotBurning`. `isShort` is true for fewer than `SHORT_RUNWAY_MONTHS` (6) months. |
+| `runwayTextOf(runway, currency?)` | `RunwayText`: `{ value, detail, tone }`, the runway in words. `value` is `"14.2 months"`, `"Not burning"`, or `"No month yet"` for a runway of `null`. `detail` is the sentence under the number, such as `"Cash runs out on Feb 22, 2028"`. `tone` is `"good"` for cash that is not going down, `"bad"` for a short runway and `"neutral"` otherwise. The runway page calls it. An app passes its result to any other page that shows the runway, so the words of a runway are written in this one function. |
 | `revenueRunRateOf(income, asOf)` | The last complete month's revenue times 12, or null. |
 | `expenseRunRateOf(income, asOf)` | The last complete month's expenses times 12, or null. |
 | `cashFlowPositiveOf(months)` | `CashFlowPositive`: `Positive` with `since`, `Projected` with `month`, or `Unknown`. |
@@ -95,6 +96,10 @@ Pure functions, which take rows:
 | Folder | Tag | Data type | Route in an app | `load` checks |
 |---|---|---|---|---|
 | `pages/runway` | `<Runway>` | `RunwayData` | A path the app chooses, such as `/metrics/runway` | `MetricsCashAction.Read` |
+
+The page's `<h1>` is the `title` its `load` returns, which is `"Runway"`. An
+app that names the page differently in its menu sets `data.title` in its
+route before it renders the template.
 
 ```ts
 // app/pages/metrics/runway/index.ts

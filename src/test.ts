@@ -231,7 +231,8 @@ test("metrics-cash", () => {
 
     const page = new RunwayPage({ data }).toHtml();
 
-    equal(page.includes("<h1>Runway</h1>"), true);
+    equal(page.includes(">Runway</h1>"), true);
+    equal(page.includes("The balance of the cash accounts in the books"), true);
     equal(page.includes("$600,000"), true);
     equal(page.includes("6 months"), true);
     equal(page.includes("Cash runs out on"), true);

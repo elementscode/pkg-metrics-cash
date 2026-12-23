@@ -12,6 +12,7 @@ import {
   netBurnOf,
   revenueRunRateOf,
   runwayOf,
+  runwayTextOf,
 } from "./metrics";
 import { CashFlowState, CashMonth, IncomeMonth, RunwayState } from "./models";
 
@@ -181,6 +182,35 @@ test("a company whose cash grows is not burning and has no number of months", ()
 
   // Level cash does not run out either.
   equal(runwayOf(58500000, 0, "2026-12-22"), { state: RunwayState.NotBurning, averageBurnCents: 0 });
+});
+
+test("a runway in words has its months, the day cash runs out and a bad tone when it is short", () => {
+  equal(runwayTextOf(runwayOf(60000000, 10000000, "2026-06-30")), {
+    value: "6 months",
+    detail: "Cash runs out on Dec 30, 2026",
+    tone: "neutral",
+  });
+
+  equal(runwayTextOf(runwayOf(25000000, 10000000, "2026-01-31")).tone, "bad");
+  equal(runwayTextOf(runwayOf(10000000, 10000000, "2026-01-31")).value, "1 month");
+});
+
+test("a runway in words says that growing or level cash does not run out", () => {
+  equal(runwayTextOf(runwayOf(58500000, -4000000, "2026-12-22"), "USD"), {
+    value: "Not burning",
+    detail: "Cash grows $40,000 a month, so it does not run out",
+    tone: "good",
+  });
+
+  equal(runwayTextOf(runwayOf(58500000, 0, "2026-12-22")).detail, "Cash is level, so it does not run out");
+});
+
+test("a runway that is not known says so and names no number of months", () => {
+  equal(runwayTextOf(null), {
+    value: "No month yet",
+    detail: "Runway is known when a month ends",
+    tone: "neutral",
+  });
 });
 
 test("the run rates are the last complete month times 12", () => {

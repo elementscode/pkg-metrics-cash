@@ -68,65 +68,70 @@ export function metricsCashOptions(): Required<MetricsCashOptions> {
 }
 
 /**
- * Returns the value of a hook that may be async. A hook the app passes can
- * query the database, and the build then makes it async. The build awaits
- * this call, so the functions that call hooks are written like the rest of
- * the package, without `await`.
- *
- * @redirect to=settleAsync
- */
-export function settle<T>(value: T | Promise<T>): T {
-  return value as T;
-}
-
-export async function settleAsync<T>(value: T | Promise<T>): Promise<T> {
-  return await value;
-}
-
-/**
- * Throws unless the app's `authorize` hook returns true for the action.
- * The hook's answer is waited for, so a hook that reads the user's roles
- * from the database refuses before anything is loaded. A hook that
- * returns false or nothing is refused with ForbiddenError, and an error
- * the hook throws, such as AuthError for a person who is not signed in,
- * is passed on unchanged.
+ * Throws a ForbiddenError unless the app's `authorize` hook returns true
+ * for the action. The package decides: a hook that returns false or
+ * nothing refuses, and so does no hook. The hook's answer is waited for,
+ * so a hook that reads the user's roles from the database refuses before
+ * anything is loaded. An error the hook throws, such as AuthError for a
+ * person who is not signed in, is passed on unchanged. The build sends
+ * each call to authorizeAsync and awaits it.
  *
  * @server
+ * @redirect to=authorizeAsync
  */
 export function authorize(action: MetricsCashAction): void {
+  throw new Error("@elements/metrics-cash: authorize() is called through authorizeAsync().");
+}
+
+/** @server */
+export async function authorizeAsync(action: MetricsCashAction): Promise<void> {
   if (!hooks.authorize) {
     throw new ForbiddenError(
       "@elements/metrics-cash: pass an authorize function to metricsCash.configure() to allow access.",
     );
   }
 
-  if (settle(hooks.authorize(action)) !== true) {
+  if ((await hooks.authorize(action)) !== true) {
     throw new ForbiddenError();
   }
 }
 
 /**
- * The cash of each month, from the app's `cashByMonth` hook.
+ * The cash of each month, from the app's `cashByMonth` hook. The build
+ * sends each call to cashRowsAsync and awaits it.
  *
  * @server
+ * @redirect to=cashRowsAsync
  */
 export function cashRows(): CashMonth[] {
+  throw new Error("@elements/metrics-cash: cashRows() is called through cashRowsAsync().");
+}
+
+/** @server */
+export async function cashRowsAsync(): Promise<CashMonth[]> {
   if (!hooks.cashByMonth) {
     throw new Error("@elements/metrics-cash: pass a cashByMonth function to metricsCash.configure().");
   }
 
-  return settle(hooks.cashByMonth());
+  return await hooks.cashByMonth();
 }
 
 /**
- * The revenue and expenses of each month, from the app's `incomeByMonth` hook.
+ * The revenue and expenses of each month, from the app's `incomeByMonth`
+ * hook. The build sends each call to incomeRowsAsync and awaits it.
  *
  * @server
+ * @redirect to=incomeRowsAsync
  */
 export function incomeRows(): IncomeMonth[] {
+  throw new Error("@elements/metrics-cash: incomeRows() is called through incomeRowsAsync().");
+}
+
+/** @server */
+export async function incomeRowsAsync(): Promise<IncomeMonth[]> {
   if (!hooks.incomeByMonth) {
     throw new Error("@elements/metrics-cash: pass an incomeByMonth function to metricsCash.configure().");
   }
 
-  return settle(hooks.incomeByMonth());
+  return await hooks.incomeByMonth();
 }

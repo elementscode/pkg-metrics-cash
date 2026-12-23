@@ -3,10 +3,13 @@ import type { RunwayData } from "./index";
 import { redirect } from "@elements/app";
 import { Card, CardContent } from "@elements/ui/card";
 import { Empty } from "@elements/ui/empty";
+import { PageHeader } from "@elements/ui/page-header";
 import { StatCard } from "@elements/ui/stat-card";
 import { Table, TableCell, TableHead } from "@elements/ui/table";
-import { dayName, money, monthLong, monthName, monthWord } from "../../format";
-import { BurnMonth, CashFlowState, CashSummary, RunwayState } from "../../models";
+import { TableFrame } from "@elements/ui/table-frame";
+import { dayName, money, monthLong, monthWord } from "../../format";
+import { runwayTextOf } from "../../metrics";
+import { BurnMonth, CashFlowState, CashSummary, RunwayState, RunwayText } from "../../models";
 import { BurnChart } from "../../templates/burn-chart";
 import { CashChart } from "../../templates/cash-chart";
 
@@ -108,35 +111,9 @@ function burnTone(data: RunwayData): Tone {
   return last.netBurnCents < 0 ? "good" : "bad";
 }
 
-/* The runway number: months of cash, or that cash is not going down. */
-function runwayValue(summary: CashSummary): string {
-  const runway = summary.runway;
-
-  if (runway === null) {
-    return "No month yet";
-  }
-
-  if (runway.state === RunwayState.NotBurning) {
-    return "Not burning";
-  }
-
-  return runway.months === 1 ? "1 month" : `${runway.months} months`;
-}
-
-function runwayChange(data: RunwayData): string {
-  const runway = data.summary.runway;
-
-  if (runway === null) {
-    return "Runway is known when a month ends";
-  }
-
-  if (runway.state === RunwayState.NotBurning) {
-    return runway.averageBurnCents === 0
-      ? "Cash is level, so it does not run out"
-      : `Cash grows ${money(-runway.averageBurnCents, data.currency)} a month, so it does not run out`;
-  }
-
-  return `Cash runs out on ${dayName(runway.runsOutOn)}`;
+/* The runway's number, sentence and tone, which runwayTextOf() writes for every page that shows a runway. */
+function runwayText(data: RunwayData): RunwayText {
+  return runwayTextOf(data.summary.runway, data.currency);
 }
 
 function runwayNote(data: RunwayData): string {
@@ -151,20 +128,6 @@ function runwayNote(data: RunwayData): string {
   }
 
   return `At ${money(runway.averageBurnCents, data.currency)} a month, the average of ${averagedSpan(data.summary)}`;
-}
-
-function runwayTone(summary: CashSummary): Tone {
-  const runway = summary.runway;
-
-  if (runway === null) {
-    return "neutral";
-  }
-
-  if (runway.state === RunwayState.NotBurning) {
-    return "good";
-  }
-
-  return runway.isShort ? "bad" : "neutral";
 }
 
 function runRateValue(data: RunwayData): string {
@@ -226,10 +189,10 @@ function newestFirst(months: BurnMonth[]): BurnMonth[] {
   data: RunwayData,
 )>
   <div class={["metrics-cash", "stack", "is-xl", data.monthPath !== "" && "has-month-links"]}>
-    <header class="stack is-xs">
-      <h1>Runway</h1>
-      <p class="lede">Cash as of {dayName(data.summary.asOf)}. {cashFlowLine(data.summary)}</p>
-    </header>
+    <PageHeader
+      title={data.title}
+      description={`Cash as of ${dayName(data.summary.asOf)}. ${cashFlowLine(data.summary)}`.trim()}
+    />
 
     <div class="stat-cards">
       <StatCard
@@ -237,7 +200,7 @@ function newestFirst(months: BurnMonth[]): BurnMonth[] {
         value={money(data.summary.cashCents, data.currency)}
         change={cashChange(data)}
         tone={cashTone(data)}
-        note="Bank balances less what the cards owe"
+        note="The balance of the cash accounts in the books"
       />
 
       <StatCard
@@ -250,9 +213,9 @@ function newestFirst(months: BurnMonth[]): BurnMonth[] {
 
       <StatCard
         label="Runway"
-        value={runwayValue(data.summary)}
-        change={runwayChange(data)}
-        tone={runwayTone(data.summary)}
+        value={runwayText(data).value}
+        change={runwayText(data).detail}
+        tone={runwayText(data).tone}
         note={runwayNote(data)}
       />
 
@@ -281,9 +244,7 @@ function newestFirst(months: BurnMonth[]): BurnMonth[] {
       </Card>
     </div>
 
-    <section e:if={data.summary.months.length > 0} class="stack is-md">
-      <h2>Cash by Month</h2>
-
+    <TableFrame e:if={data.summary.months.length > 0} title="Cash by Month">
       <Table label="Cash by month">
         <table>
           <thead>
@@ -312,6 +273,6 @@ function newestFirst(months: BurnMonth[]): BurnMonth[] {
           </tbody>
         </table>
       </Table>
-    </section>
+    </TableFrame>
   </div>
 </Runway>

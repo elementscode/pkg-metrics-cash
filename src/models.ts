@@ -34,11 +34,11 @@ export interface CashHistory {
 
 /**
  * The company's cash in one month, as the app's `cashByMonth` hook returns
- * it. Cash is what the bank and cash accounts hold less what the cards owe.
- * Money moved between two of the company's own accounts is neither cash in
- * nor cash out, and neither is an opening balance: an opening balance is
- * in endingCents and in no month's inCents. cashByMonthOf() builds these
- * rows from a CashHistory and keeps that rule. Amounts are whole cents.
+ * it. Cash is the balance of the cash accounts in the app's books. Money
+ * moved between two of the company's own accounts is neither cash in nor
+ * cash out, and neither is an opening balance: an opening balance is in
+ * endingCents and in no month's inCents. cashByMonthOf() builds these rows
+ * from a CashHistory and keeps that rule. Amounts are whole cents.
  */
 export interface CashMonth {
   month: Month;
@@ -118,6 +118,25 @@ export interface NotBurningRunway {
 }
 
 export type Runway = BurningRunway | NotBurningRunway;
+
+/** Whether a runway is good news, bad news or neither. The values are the tones of a StatCard. */
+export type RunwayTone = "good" | "bad" | "neutral";
+
+/**
+ * A runway in words, as runwayTextOf() returns it. The runway page draws
+ * it, and an app passes it to any other page that shows the runway, so
+ * the words and the tone are written once.
+ */
+export interface RunwayText {
+  /** The runway as a card's number: "14.2 months", "Not burning", or "No month yet" when it is not known. */
+  value: string;
+
+  /** The sentence under the number, such as "Cash runs out on Feb 22, 2028". */
+  detail: string;
+
+  /** good for cash that is not going down, bad for a short runway, neutral otherwise. */
+  tone: RunwayTone;
+}
 
 /** What the months say about cash coming in faster than it goes out. */
 export enum CashFlowState {

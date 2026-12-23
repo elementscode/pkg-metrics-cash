@@ -10,13 +10,16 @@ import {
   Month,
   Runway,
   RunwayState,
+  RunwayText,
   SHORT_RUNWAY_MONTHS,
 } from "./models";
+import { dayName, money } from "./format";
 
 /*
- * The math of the cash metrics. Every function here takes plain rows and
- * returns a number or a typed result, reads no database and no clock, so a
- * test gives it fixed months and checks the result.
+ * The math of the cash metrics, and the words of a runway. Every function
+ * here takes plain rows and returns a number, a typed result or text,
+ * reads no database and no clock, so a test gives it fixed months and
+ * checks the result.
  */
 
 /** How many complete months the average burn counts. */
@@ -192,6 +195,38 @@ export function runwayOf(cashCents: number, averageBurnCents: number, asOf: Day)
     months,
     runsOutOn: addDays(addMonthsToDay(asOf, whole), days),
     isShort: months < SHORT_RUNWAY_MONTHS,
+  };
+}
+
+/**
+ * A runway in words: the number a card shows, the sentence under it and
+ * its tone. A runway that is not known, which is null, says so and is
+ * never written as zero months. currency is the currency the amount of a
+ * growing month is written in.
+ *
+ * This is the one place the words of a runway are written. The runway
+ * page calls it, and an app passes its result to any other page that
+ * shows the runway.
+ */
+export function runwayTextOf(runway: Runway | null, currency: string = "USD"): RunwayText {
+  if (runway === null) {
+    return { value: "No month yet", detail: "Runway is known when a month ends", tone: "neutral" };
+  }
+
+  if (runway.state === RunwayState.NotBurning) {
+    return {
+      value: "Not burning",
+      detail: runway.averageBurnCents === 0
+        ? "Cash is level, so it does not run out"
+        : `Cash grows ${money(-runway.averageBurnCents, currency)} a month, so it does not run out`,
+      tone: "good",
+    };
+  }
+
+  return {
+    value: runway.months === 1 ? "1 month" : `${runway.months} months`,
+    detail: `Cash runs out on ${dayName(runway.runsOutOn)}`,
+    tone: runway.isShort ? "bad" : "neutral",
   };
 }
 

@@ -16,5 +16,6 @@ export {
   netBurnOf,
   revenueRunRateOf,
   runwayOf,
+  runwayTextOf,
 } from "./metrics";
 export { cashSummary, today } from "./services";
