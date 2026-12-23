@@ -21,10 +21,12 @@ export interface RunwayData {
  * The links of the runway page, which the app's wrapper template passes as
  * `links`. month returns the address of the app's page for one month, such
  * as the month's statements, given the month as "2026-08". A month of a
- * chart and of the table opens it.
+ * chart and of the table opens it. An app with no page for a month passes
+ * null: a click on a chart then opens nothing, and a month of the table is
+ * text with no link.
  */
 export interface RunwayLinks {
-  month: (month: string) => string;
+  month: ((month: string) => string) | null;
 }
 
 /**

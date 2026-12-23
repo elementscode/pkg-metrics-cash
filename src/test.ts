@@ -247,6 +247,14 @@ test("metrics-cash", () => {
     equal(hrefs.length, 4);
     equal(hrefs.every((href) => href.startsWith("/books/statements?span=month&amp;period=")), true);
     equal(hrefs[0], `/books/statements?span=month&amp;period=${monthsAgo(0)}`);
+
+    // With no link to a month's page each month of the table is written with no link.
+    const plain = new RunwayPage({ data, links: { month: null } }).toHtml();
+    const written = [...plain.matchAll(/<span>([A-Z][a-z]+ \d{4})<\/span>/g)].map((found) => found[1]);
+
+    equal(plain.includes("href="), false);
+    equal(written.length, 4);
+    equal(page.includes(`>${written[0]}</a>`), true);
   });
 
   test("the runway page of a growing company says it is not burning, with no months and no day", () => {

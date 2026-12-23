@@ -15,8 +15,13 @@ import { CashChart } from "../../templates/cash-chart";
 
 type Tone = "good" | "bad" | "neutral";
 
-/* A click on a month of a chart opens the app's page for that month. */
+/* A click on a month of a chart opens the app's page for that month, and
+   nothing in an app that passes no link to one. */
 function openMonth(links: RunwayLinks, month: string): void {
+  if (links.month === null) {
+    return;
+  }
+
   redirect(links.month(month));
 }
 
@@ -179,7 +184,8 @@ function newestFirst(months: BurnMonth[]): BurnMonth[] {
  * The whole content of the runway page: cash, the net burn of the last
  * complete month, the runway and the revenue run rate, then cash by month,
  * burn by month and the table of the months. data is what the page's load
- * function returns. links gives the address of the app's page for a month.
+ * function returns. links gives the address of the app's page for a month,
+ * or null for an app that has no such page.
  */
 <Runway (
   data: RunwayData,
@@ -257,7 +263,8 @@ function newestFirst(months: BurnMonth[]): BurnMonth[] {
           <tbody>
             <tr e:for={each of newestFirst(data.summary.months)}>
               <TableCell>
-                <a href={links.month(each.month)}>{monthLong(each.month)}</a>
+                <a e:if={links.month !== null} href={links.month?.(each.month)}>{monthLong(each.month)}</a>
+                <span e:if={links.month === null}>{monthLong(each.month)}</span>
                 <span e:if={!each.complete} class="metrics-cash-so-far">so far</span>
               </TableCell>
               <TableCell align="end">{money(each.startingCents, data.currency)}</TableCell>
