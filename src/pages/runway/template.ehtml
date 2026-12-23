@@ -1,0 +1,320 @@
+import "./style.css";
+import type { RunwayData } from "./index";
+import { redirect } from "@elements/app";
+import { Card, CardContent } from "@elements/ui/card";
+import { Empty } from "@elements/ui/empty";
+import { StatCard } from "@elements/ui/stat-card";
+import { Table, TableCell, TableHead } from "@elements/ui/table";
+import { dayName, money, monthLong, monthName, monthWord } from "../../format";
+import { BurnMonth, CashFlowState, CashSummary, RunwayState } from "../../models";
+import { BurnChart } from "../../templates/burn-chart";
+import { CashChart } from "../../templates/cash-chart";
+
+type Tone = "good" | "bad" | "neutral";
+
+/* A runway shorter than this many months is drawn as bad news. */
+const SHORT_RUNWAY_MONTHS = 6;
+
+/* A click on a month opens that month's statements, when the app gave a link. */
+function openMonth(data: RunwayData, month: string): void {
+  if (data.monthPath === "") {
+    return;
+  }
+
+  redirect(`${data.monthPath}${month}`);
+}
+
+/* The months the average counts, as "September to November". */
+function averagedSpan(summary: CashSummary): string {
+  const months = summary.averagedMonths;
+
+  if (months.length === 0) {
+    return "";
+  }
+
+  if (months.length === 1) {
+    return monthWord(months[0]);
+  }
+
+  return `${monthWord(months[0])} to ${monthWord(months[months.length - 1])}`;
+}
+
+/* The line under the cash number: how it changed since the last complete month ended. */
+function cashChange(data: RunwayData): string {
+  const last = data.summary.lastMonth;
+
+  if (last === null) {
+    return "";
+  }
+
+  const change = data.summary.cashCents - last.endingCents;
+
+  if (change === 0) {
+    return `The same as at the end of ${monthWord(last.month)}`;
+  }
+
+  return `${change > 0 ? "Up" : "Down"} ${money(Math.abs(change), data.currency)} since the end of ${monthWord(last.month)}`;
+}
+
+function cashTone(data: RunwayData): Tone {
+  const last = data.summary.lastMonth;
+
+  if (last === null || data.summary.cashCents === last.endingCents) {
+    return "neutral";
+  }
+
+  return data.summary.cashCents > last.endingCents ? "good" : "bad";
+}
+
+/* The net burn of a month as a number: cash that grew is written below zero. */
+function burnValue(data: RunwayData): string {
+  const last = data.summary.lastMonth;
+
+  return last === null ? "No month yet" : money(last.netBurnCents, data.currency);
+}
+
+function burnChange(data: RunwayData): string {
+  const last = data.summary.lastMonth;
+
+  if (last === null) {
+    return "Net burn is known when a month ends";
+  }
+
+  if (last.netBurnCents < 0) {
+    return `Cash grew by ${money(-last.netBurnCents, data.currency)}`;
+  }
+
+  if (last.netBurnCents === 0) {
+    return "Cash in equals cash out";
+  }
+
+  return `Cash fell by ${money(last.netBurnCents, data.currency)}`;
+}
+
+function burnNote(data: RunwayData): string {
+  const last = data.summary.lastMonth;
+
+  if (last === null) {
+    return "";
+  }
+
+  return `${money(last.inCents, data.currency)} in, ${money(last.outCents, data.currency)} out`;
+}
+
+function burnTone(data: RunwayData): Tone {
+  const last = data.summary.lastMonth;
+
+  if (last === null || last.netBurnCents === 0) {
+    return "neutral";
+  }
+
+  return last.netBurnCents < 0 ? "good" : "bad";
+}
+
+/* The runway number: months of cash, or that cash is not going down. */
+function runwayValue(summary: CashSummary): string {
+  const runway = summary.runway;
+
+  if (runway === null) {
+    return "No month yet";
+  }
+
+  if (runway.state === RunwayState.NotBurning) {
+    return "Not burning";
+  }
+
+  return runway.months === 1 ? "1 month" : `${runway.months} months`;
+}
+
+function runwayChange(data: RunwayData): string {
+  const runway = data.summary.runway;
+
+  if (runway === null) {
+    return "Runway is known when a month ends";
+  }
+
+  if (runway.state === RunwayState.NotBurning) {
+    return runway.averageBurnCents === 0
+      ? "Cash is level, so it does not run out"
+      : `Cash grows ${money(-runway.averageBurnCents, data.currency)} a month, so it does not run out`;
+  }
+
+  return `Cash runs out on ${dayName(runway.runsOutOn)}`;
+}
+
+function runwayNote(data: RunwayData): string {
+  const runway = data.summary.runway;
+
+  if (runway === null) {
+    return "";
+  }
+
+  if (runway.state === RunwayState.NotBurning) {
+    return `The average of ${averagedSpan(data.summary)}`;
+  }
+
+  return `At ${money(runway.averageBurnCents, data.currency)} a month, the average of ${averagedSpan(data.summary)}`;
+}
+
+function runwayTone(summary: CashSummary): Tone {
+  const runway = summary.runway;
+
+  if (runway === null) {
+    return "neutral";
+  }
+
+  if (runway.state === RunwayState.NotBurning) {
+    return "good";
+  }
+
+  return runway.months < SHORT_RUNWAY_MONTHS ? "bad" : "neutral";
+}
+
+function runRateValue(data: RunwayData): string {
+  const rate = data.summary.revenueRunRateCents;
+
+  return rate === null ? "No month yet" : money(rate, data.currency);
+}
+
+function runRateChange(data: RunwayData): string {
+  const revenue = data.summary.lastMonthRevenueCents;
+  const last = data.summary.lastMonth;
+
+  if (revenue === null || last === null) {
+    return "";
+  }
+
+  return `${money(revenue, data.currency)} of revenue in ${monthWord(last.month)}, times 12`;
+}
+
+function runRateNote(data: RunwayData): string {
+  const expenses = data.summary.expenseRunRateCents;
+
+  return expenses === null ? "" : `Expenses run at ${money(expenses, data.currency)} a year`;
+}
+
+/* One sentence under the title about cash coming in faster than it goes out. */
+function cashFlowLine(summary: CashSummary): string {
+  const found = summary.cashFlowPositive;
+
+  switch (found.state) {
+    case CashFlowState.Positive:
+      return `Cash-flow positive since ${monthLong(found.since)}.`;
+
+    case CashFlowState.Projected:
+      return `At the rate burn is falling, cash flow turns positive in ${monthLong(found.month)}.`;
+
+    default:
+      return "";
+  }
+}
+
+/* The complete months, which the burn chart draws. */
+function completeMonths(months: BurnMonth[]): BurnMonth[] {
+  return months.filter((each) => each.complete);
+}
+
+/* The table's months, the newest first. */
+function newestFirst(months: BurnMonth[]): BurnMonth[] {
+  return [...months].reverse();
+}
+
+/**
+ * The whole content of the runway page: cash, the net burn of the last
+ * complete month, the runway and the revenue run rate, then cash by month,
+ * burn by month and the table of the months. data is what the page's load
+ * function returns.
+ */
+<Runway (
+  data: RunwayData,
+)>
+  <div class={["metrics-cash", "stack", "is-xl", data.monthPath !== "" && "has-month-links"]}>
+    <header class="stack is-xs">
+      <h1>Runway</h1>
+      <p class="lede">Cash as of {dayName(data.summary.asOf)}. {cashFlowLine(data.summary)}</p>
+    </header>
+
+    <div class="metrics-cash-stats">
+      <StatCard
+        label="Cash"
+        value={money(data.summary.cashCents, data.currency)}
+        change={cashChange(data)}
+        tone={cashTone(data)}
+        note="Bank balances less what the cards owe"
+      />
+
+      <StatCard
+        label={data.summary.lastMonth ? `Net burn in ${monthWord(data.summary.lastMonth.month)}` : "Net burn"}
+        value={burnValue(data)}
+        change={burnChange(data)}
+        tone={burnTone(data)}
+        note={burnNote(data)}
+      />
+
+      <StatCard
+        label="Runway"
+        value={runwayValue(data.summary)}
+        change={runwayChange(data)}
+        tone={runwayTone(data.summary)}
+        note={runwayNote(data)}
+      />
+
+      <StatCard
+        label="Revenue run rate"
+        value={runRateValue(data)}
+        change={runRateChange(data)}
+        note={runRateNote(data)}
+      />
+    </div>
+
+    <Empty e:if={data.summary.months.length === 0} variant="outline" class="flex-none"
+           title="No cash yet." description="The months appear here once the books have a bank entry." />
+
+    <div e:if={data.summary.months.length > 0} class="metrics-cash-charts">
+      <Card title="Cash by month" description="At the end of each month.">
+        <CardContent>
+          <CashChart months={data.summary.months} onMonth={(month: string) => openMonth(data, month)} currency={data.currency} />
+        </CardContent>
+      </Card>
+
+      <Card title="Net burn by month" description="Cash out less cash in. A bar below zero is a month in which cash grew.">
+        <CardContent>
+          <BurnChart months={completeMonths(data.summary.months)} onMonth={(month: string) => openMonth(data, month)} currency={data.currency} />
+        </CardContent>
+      </Card>
+    </div>
+
+    <section e:if={data.summary.months.length > 0} class="stack is-md">
+      <h2>Cash by Month</h2>
+
+      <Table label="Cash by month">
+        <table>
+          <thead>
+            <tr>
+              <TableHead>Month</TableHead>
+              <TableHead align="end">Starting cash</TableHead>
+              <TableHead align="end">Cash in</TableHead>
+              <TableHead align="end">Cash out</TableHead>
+              <TableHead align="end">Net burn</TableHead>
+              <TableHead align="end">Ending cash</TableHead>
+            </tr>
+          </thead>
+          <tbody>
+            <tr e:for={each of newestFirst(data.summary.months)}>
+              <TableCell>
+                <a e:if={data.monthPath !== ""} href={`${data.monthPath}${each.month}`}>{monthLong(each.month)}</a>
+                <span e:else>{monthLong(each.month)}</span>
+                <span e:if={!each.complete} class="metrics-cash-so-far">so far</span>
+              </TableCell>
+              <TableCell align="end">{money(each.startingCents, data.currency)}</TableCell>
+              <TableCell align="end">{money(each.inCents, data.currency)}</TableCell>
+              <TableCell align="end">{money(each.outCents, data.currency)}</TableCell>
+              <TableCell align="end">{money(each.netBurnCents, data.currency)}</TableCell>
+              <TableCell align="end">{money(each.endingCents, data.currency)}</TableCell>
+            </tr>
+          </tbody>
+        </table>
+      </Table>
+    </section>
+  </div>
+</Runway>

@@ -1,0 +1,43 @@
+import type { ChartConfig } from "@elements/ui/chart";
+import { AreaChart } from "@elements/ui/chart-area";
+import { compactMoney, money, monthName } from "../../format";
+
+const CONFIG: ChartConfig = {
+  cash: { label: "Cash", color: "var(--chart-2)" },
+};
+
+/** One month of the chart: a month, "2026-11", and the cash at its end in whole cents. */
+export interface CashPoint {
+  month: string;
+  endingCents: number;
+}
+
+function points(months: CashPoint[]) {
+  return months.map((each) => ({ month: monthName(each.month), cash: each.endingCents / 100 }));
+}
+
+/**
+ * Cash at the end of each month. `months` is the months of cashSummary(),
+ * or any rows with a month and its ending cash.
+ *
+ * A click on a month calls `onMonth` with it, "2026-11", so a page can open
+ * that month's detail.
+ */
+<CashChart (
+  months: CashPoint[],
+  onMonth: (month: string) => unknown = () => {},
+  currency: string = "USD",
+)>
+  <AreaChart
+    class="metrics-cash-cash-chart"
+    data={points(months)}
+    config={CONFIG}
+    x="month"
+    onItemClick={(index: number) => onMonth(months[index].month)}
+    fill="gradient"
+    label="Cash at the end of each month"
+    valueAxis={{ tickFormatter: (value: number) => compactMoney(value, currency) }}
+    tooltip={{ formatter: (value: unknown) => money(Number(value) * 100, currency) }}
+    style="height: 16rem"
+  />
+</CashChart>

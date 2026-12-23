@@ -1,0 +1,113 @@
+import { ForbiddenError } from "@elements/app";
+import { CashMonth, IncomeMonth, MetricsCashAction } from "./models";
+
+/**
+ * Plain values from the app's config.jsoc, passed as `config.metricsCash`.
+ */
+export interface MetricsCashOptions {
+  /** The path the app routes the runway page at. */
+  path?: string;
+
+  /**
+   * The start of the link to one month's statements, such as
+   * "/books/statements?span=month&period=". The month, "2026-08", is added
+   * to its end. When set, a month of a chart or of the table opens that
+   * link. Left out, a month is plain text and a click does nothing.
+   */
+  monthPath?: string;
+
+  /** The currency every amount is written in. */
+  currency?: string;
+}
+
+/** Functions the app passes to the cash metrics. */
+export interface MetricsCashHooks {
+  /**
+   * Decides whether the current session may take an action. It is given
+   * the action and throws to refuse. The runway page's load calls it first
+   * with `MetricsCashAction.Read`. With no `authorize` passed, it refuses.
+   */
+  authorize?: (action: MetricsCashAction) => unknown;
+
+  /**
+   * Returns the company's cash month by month, up to the month that is
+   * running: the cash at the end of each month, and the cash that came in
+   * and went out during it. The package has no table of its own and reads
+   * every cash number from this function.
+   */
+  cashByMonth?: () => CashMonth[];
+
+  /**
+   * Returns the revenue and the expenses of each month, up to the month
+   * that is running. The run rates are worked out from it.
+   */
+  incomeByMonth?: () => IncomeMonth[];
+}
+
+const DEFAULTS: Required<MetricsCashOptions> = {
+  path: "/metrics/runway",
+  monthPath: "",
+  currency: "USD",
+};
+
+let options: Required<MetricsCashOptions> = DEFAULTS;
+
+let hooks: MetricsCashHooks = {};
+
+/**
+ * Sets the options and hooks. Call it in the app's setup/packages.ts, which
+ * the web server, the job worker and tests all run.
+ *
+ * @server
+ */
+export function configure(opts?: MetricsCashOptions, fns?: MetricsCashHooks): void {
+  options = { ...DEFAULTS, ...opts };
+  hooks = { ...fns };
+}
+
+/** @server */
+export function metricsCashOptions(): Required<MetricsCashOptions> {
+  return options;
+}
+
+/**
+ * Throws unless the app's `authorize` hook allows the current session to
+ * take the action.
+ *
+ * @server
+ */
+export function authorize(action: MetricsCashAction): void {
+  if (!hooks.authorize) {
+    throw new ForbiddenError(
+      "@elements/metrics-cash: pass an authorize function to metricsCash.configure() to allow access.",
+    );
+  }
+
+  hooks.authorize(action);
+}
+
+/**
+ * The cash of each month, from the app's `cashByMonth` hook.
+ *
+ * @server
+ */
+export function cashRows(): CashMonth[] {
+  if (!hooks.cashByMonth) {
+    throw new Error("@elements/metrics-cash: pass a cashByMonth function to metricsCash.configure().");
+  }
+
+  return hooks.cashByMonth();
+}
+
+/**
+ * The revenue and expenses of each month, from the app's `incomeByMonth` hook.
+ *
+ * @server
+ */
+export function incomeRows(): IncomeMonth[] {
+  if (!hooks.incomeByMonth) {
+    throw new Error("@elements/metrics-cash: pass an incomeByMonth function to metricsCash.configure().");
+  }
+
+  return hooks.incomeByMonth();
+}

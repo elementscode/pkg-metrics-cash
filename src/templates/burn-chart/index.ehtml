@@ -1,0 +1,54 @@
+import type { ChartConfig } from "@elements/ui/chart";
+import { BarChart } from "@elements/ui/chart-bar";
+import { compactMoney, money, monthName } from "../../format";
+
+/* A month in which cash went down is drawn above zero, and a month in
+   which cash grew below it. */
+const CONFIG: ChartConfig = {
+  burned: { label: "Cash burned", color: "var(--danger)" },
+  grew: { label: "Cash added", color: "var(--success)" },
+};
+
+/** One month of the chart: a month, "2026-11", and its net burn in whole cents. */
+export interface BurnPoint {
+  month: string;
+  netBurnCents: number;
+}
+
+/* One month of the chart, in whole units of the currency. A month has one
+   bar: `burned` above zero or `grew` below it. */
+function bars(months: BurnPoint[]) {
+  return months.map((each) => ({
+    month: monthName(each.month),
+    burned: each.netBurnCents > 0 ? each.netBurnCents / 100 : 0,
+    grew: each.netBurnCents < 0 ? each.netBurnCents / 100 : 0,
+  }));
+}
+
+/**
+ * The net burn of each month as one bar: above zero when cash went down,
+ * below zero when cash grew. `months` is the months of cashSummary(), or
+ * any rows with a month and its net burn.
+ *
+ * A click on a month calls `onMonth` with it, "2026-11", so a page can open
+ * that month's detail.
+ */
+<BurnChart (
+  months: BurnPoint[],
+  onMonth: (month: string) => unknown = () => {},
+  currency: string = "USD",
+)>
+  <BarChart
+    class="metrics-cash-burn-chart"
+    data={bars(months)}
+    config={CONFIG}
+    x="month"
+    onItemClick={(index: number) => onMonth(months[index].month)}
+    stack="sign"
+    legend
+    label="Net burn by month"
+    valueAxis={{ tickFormatter: (value: number) => compactMoney(value, currency) }}
+    tooltip={{ formatter: (value: unknown) => money(Math.abs(Number(value)) * 100, currency) }}
+    style="height: 16rem"
+  />
+</BurnChart>

@@ -1,0 +1,36 @@
+/* Rules go in the templates layer, so an app's overrides layer restyles
+   them without editing the package. Only @elements/ui tokens are used. */
+@layer templates {
+  /* The four numbers at the top, in a row that wraps on a narrow screen. */
+  .metrics-cash-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+    gap: var(--space-4);
+  }
+
+  /* The cash chart beside the burn chart. */
+  .metrics-cash-charts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-6);
+    align-items: start;
+  }
+
+  /* A chart opens a month on a click when the page has a link for it. */
+  .metrics-cash.has-month-links .chart {
+    cursor: pointer;
+  }
+
+  /* The month that is still running, marked beside its name in the table. */
+  .metrics-cash-so-far {
+    margin-inline-start: var(--space-2);
+    font-size: var(--text-sm);
+    color: var(--ink-soft);
+  }
+
+  @media (max-width: 60rem) {
+    .metrics-cash-charts {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}
