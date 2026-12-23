@@ -11,8 +11,8 @@
     align-items: start;
   }
 
-  /* A chart opens a month on a click when the page has a link for it. */
-  .metrics-cash.has-month-links .chart {
+  /* A click on a month of a chart opens the app's page for that month. */
+  .metrics-cash .chart {
     cursor: pointer;
   }
 

@@ -5,14 +5,6 @@ import { CashMonth, IncomeMonth, MetricsCashAction } from "./models";
  * Plain values from the app's config.jsoc, passed as `config.metricsCash`.
  */
 export interface MetricsCashOptions {
-  /**
-   * The start of the link to one month's statements, such as
-   * "/books/statements?span=month&period=". The month, "2026-08", is added
-   * to its end. When set, a month of a chart or of the table opens that
-   * link. Left out, a month is plain text and a click does nothing.
-   */
-  monthPath?: string;
-
   /** The currency every amount is written in. */
   currency?: string;
 }
@@ -43,7 +35,6 @@ export interface MetricsCashHooks {
 }
 
 const DEFAULTS: Required<MetricsCashOptions> = {
-  monthPath: "",
   currency: "USD",
 };
 

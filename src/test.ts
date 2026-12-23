@@ -10,6 +10,9 @@ import { cashSummary } from "./services";
 const REQ = {} as Request;
 const RES = {} as Response;
 
+/* The runway page's links, as an app's wrapper template passes them. */
+const LINKS = { month: (month: string) => `/books/statements?span=month&period=${month}` };
+
 /* The month a number of months before this one. The load reads today's date. */
 function monthsAgo(count: number): string {
   return addMonths(monthOf(dayOf(new Date())), -count);
@@ -219,17 +222,14 @@ test("metrics-cash", () => {
   });
 
   test("the runway page of a burning company says how many months are left and the day", () => {
-    configure(
-      { monthPath: "/books/statements?span=month&period=" },
-      { authorize: () => true, cashByMonth: burningCash, incomeByMonth: income },
-    );
+    configure({}, { authorize: () => true, cashByMonth: burningCash, incomeByMonth: income });
 
     const data = load(REQ, RES);
 
     equal(data.title, "Runway");
     equal(data.summary.months.length, 4);
 
-    const page = new RunwayPage({ data }).toHtml();
+    const page = new RunwayPage({ data, links: LINKS }).toHtml();
 
     equal(page.includes(">Runway</h1>"), true);
     equal(page.includes("The balance of the cash accounts in the books"), true);
@@ -240,6 +240,13 @@ test("metrics-cash", () => {
     equal(page.includes("$1,800,000"), true);
     equal(page.includes(`/books/statements?span=month&amp;period=${monthsAgo(1)}`), true);
     equal(page.includes("Not burning"), false);
+
+    // Every link of the page is a month's link, which the app's links give.
+    const hrefs = [...page.matchAll(/href=(['"])(.*?)\1/g)].map((found) => found[2]);
+
+    equal(hrefs.length, 4);
+    equal(hrefs.every((href) => href.startsWith("/books/statements?span=month&amp;period=")), true);
+    equal(hrefs[0], `/books/statements?span=month&amp;period=${monthsAgo(0)}`);
   });
 
   test("the runway page of a growing company says it is not burning, with no months and no day", () => {
@@ -249,15 +256,12 @@ test("metrics-cash", () => {
 
     equal(data.summary.runway, { state: RunwayState.NotBurning, averageBurnCents: -4000000 });
 
-    const page = new RunwayPage({ data }).toHtml();
+    const page = new RunwayPage({ data, links: LINKS }).toHtml();
 
     equal(page.includes("Not burning"), true);
     equal(page.includes("Cash grows $40,000 a month, so it does not run out"), true);
     equal(page.includes("Cash runs out on"), false);
     equal(page.includes("Cash-flow positive since"), true);
-
-    // With no monthPath option a month is plain text.
-    equal(page.includes("<a href"), false);
   });
 
   test("the runway page shows the last twelve months", () => {
@@ -279,7 +283,7 @@ test("metrics-cash", () => {
   test("the runway page of a company with no months says so", () => {
     configure({}, { authorize: () => true, cashByMonth: () => [], incomeByMonth: () => [] });
 
-    const page = new RunwayPage({ data: load(REQ, RES) }).toHtml();
+    const page = new RunwayPage({ data: load(REQ, RES), links: LINKS }).toHtml();
 
     equal(page.includes("No cash yet."), true);
     equal(page.includes("No month yet"), true);

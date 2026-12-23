@@ -24,18 +24,15 @@ app installs `@elements/accounting-ledger`.
 
 ```jsoc config.jsoc
 metricsCash: {
-  monthPath: "/b/books/statements?span=month&period=",
   currency: "USD",
 },
 ```
 
-`monthPath` is the start of the link to one month's statements. The package
-adds the month, such as `2026-08`, to its end, and a month of a chart or of
-the table opens that link. The value above is the statements page of
-`@elements/accounting-ledger`. `currency` is the currency every amount is
-written in. Both keys work in development with no value: with no `monthPath`
-a month is plain text, and `currency` is `"USD"`. Neither key needs another
-value in production.
+`currency` is the currency every amount is written in. The key works in
+development with no value, because `currency` is then `"USD"`, and it needs
+no other value in production. The section holds no path: the app's
+`index.ts` routes the page, and the app's wrapper template passes the page
+its links.
 
 ### Setup
 
@@ -71,6 +68,12 @@ calls the package's `load(req, res)`, and `template.ehtml` holds `<html>`,
 the app's layout and the package's template. `shellFor`, `Shell`,
 `SiteLayout`, the favicon and `style.css` are the app's own files.
 
+The wrapper template passes `<Runway>` its `links`. `links.month` is given a
+month, such as `2026-08`, and returns the address of the app's page for that
+month. A month of a chart and of the table opens that address. The example
+returns the statements page of `@elements/accounting-ledger`, at the path
+this app routes it.
+
 ```ts app/pages/metrics/runway/index.ts
 import { Request, Response } from "@elements/app";
 import load from "@elements/metrics-cash/pages/runway";
@@ -104,7 +107,12 @@ import { SiteLayout } from "#app/shared/templates/site-layout";
   </head>
   <body>
     <SiteLayout {shell} active="runway">
-      <Runway {data} />
+      <Runway
+        {data}
+        links={{
+          month: (month) => `/b/books/statements?span=month&period=${month}`,
+        }}
+      />
     </SiteLayout>
   </body>
 </html>
@@ -210,7 +218,6 @@ options come from the app's `config.jsoc`:
 
 | Option | Type | Default | What it sets |
 |---|---|---|---|
-| `monthPath` | `string` | `""` | The start of the link to one month's statements. The month, `2026-08`, is added to its end. Empty, a month is plain text. |
 | `currency` | `string` | `"USD"` | The currency every amount is written in. |
 
 ## Hooks
@@ -254,9 +261,18 @@ Pure functions, which take rows:
 
 ## Pages
 
-| Folder | Tag | Data type | Route in an app | `load` checks |
-|---|---|---|---|---|
-| `pages/runway` | `<Runway>` | `RunwayData` | A path the app chooses, such as `/metrics/runway` | `MetricsCashAction.Read` |
+| Folder | Tag | Data type | Links type | Route in an app | `load` checks |
+|---|---|---|---|---|---|
+| `pages/runway` | `<Runway>` | `RunwayData` | `RunwayLinks` | A path the app chooses, such as `/metrics/runway` | `MetricsCashAction.Read` |
+
+`<Runway>` takes two attributes, `data` and `links`, and both are required.
+`RunwayLinks` is exported from `@elements/metrics-cash/pages/runway`:
+
+```ts src/pages/runway/index.ts
+export interface RunwayLinks {
+  month: (month: string) => string;
+}
+```
 
 The page's `<h1>` is the `title` its `load` returns, which is `"Runway"`. An
 app that names the page differently in its menu sets `data.title` in its

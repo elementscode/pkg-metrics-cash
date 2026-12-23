@@ -11,12 +11,20 @@ export interface RunwayData {
   /** The page's title, for the app's <title>. */
   title: string;
 
-  /** The monthPath option: the start of the link to one month's statements, or "". */
-  monthPath: string;
   currency: string;
 
   /** Every number of the page. Its months are the last twelve, the oldest first. */
   summary: CashSummary;
+}
+
+/**
+ * The links of the runway page, which the app's wrapper template passes as
+ * `links`. month returns the address of the app's page for one month, such
+ * as the month's statements, given the month as "2026-08". A month of a
+ * chart and of the table opens it.
+ */
+export interface RunwayLinks {
+  month: (month: string) => string;
 }
 
 /**
@@ -35,7 +43,6 @@ export default function load(req: Request, res: Response): RunwayData {
 
   return {
     title: "Runway",
-    monthPath: options.monthPath,
     currency: options.currency,
     summary: { ...summary, months: summary.months.slice(-MONTHS_SHOWN) },
   };

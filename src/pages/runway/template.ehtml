@@ -1,5 +1,5 @@
 import "./style.css";
-import type { RunwayData } from "./index";
+import type { RunwayData, RunwayLinks } from "./index";
 import { redirect } from "@elements/app";
 import { Card, CardContent } from "@elements/ui/card";
 import { Empty } from "@elements/ui/empty";
@@ -15,13 +15,9 @@ import { CashChart } from "../../templates/cash-chart";
 
 type Tone = "good" | "bad" | "neutral";
 
-/* A click on a month opens that month's statements, when the app gave a link. */
-function openMonth(data: RunwayData, month: string): void {
-  if (data.monthPath === "") {
-    return;
-  }
-
-  redirect(`${data.monthPath}${month}`);
+/* A click on a month of a chart opens the app's page for that month. */
+function openMonth(links: RunwayLinks, month: string): void {
+  redirect(links.month(month));
 }
 
 /* The months the average counts, as "September to November". */
@@ -183,12 +179,13 @@ function newestFirst(months: BurnMonth[]): BurnMonth[] {
  * The whole content of the runway page: cash, the net burn of the last
  * complete month, the runway and the revenue run rate, then cash by month,
  * burn by month and the table of the months. data is what the page's load
- * function returns.
+ * function returns. links gives the address of the app's page for a month.
  */
 <Runway (
   data: RunwayData,
+  links: RunwayLinks,
 )>
-  <div class={["metrics-cash", "stack", "is-xl", data.monthPath !== "" && "has-month-links"]}>
+  <div class="metrics-cash stack is-xl">
     <PageHeader
       title={data.title}
       description={`Cash as of ${dayName(data.summary.asOf)}. ${cashFlowLine(data.summary)}`.trim()}
@@ -233,13 +230,13 @@ function newestFirst(months: BurnMonth[]): BurnMonth[] {
     <div e:if={data.summary.months.length > 0} class="metrics-cash-charts">
       <Card title="Cash by month" description="At the end of each month.">
         <CardContent>
-          <CashChart months={data.summary.months} onMonth={(month: string) => openMonth(data, month)} currency={data.currency} />
+          <CashChart months={data.summary.months} onMonth={(month: string) => openMonth(links, month)} currency={data.currency} />
         </CardContent>
       </Card>
 
       <Card title="Net burn by month" description="Cash out less cash in. A bar below zero is a month in which cash grew.">
         <CardContent>
-          <BurnChart months={completeMonths(data.summary.months)} onMonth={(month: string) => openMonth(data, month)} currency={data.currency} />
+          <BurnChart months={completeMonths(data.summary.months)} onMonth={(month: string) => openMonth(links, month)} currency={data.currency} />
         </CardContent>
       </Card>
     </div>
@@ -260,8 +257,7 @@ function newestFirst(months: BurnMonth[]): BurnMonth[] {
           <tbody>
             <tr e:for={each of newestFirst(data.summary.months)}>
               <TableCell>
-                <a e:if={data.monthPath !== ""} href={`${data.monthPath}${each.month}`}>{monthLong(each.month)}</a>
-                <span e:else>{monthLong(each.month)}</span>
+                <a href={links.month(each.month)}>{monthLong(each.month)}</a>
                 <span e:if={!each.complete} class="metrics-cash-so-far">so far</span>
               </TableCell>
               <TableCell align="end">{money(each.startingCents, data.currency)}</TableCell>
