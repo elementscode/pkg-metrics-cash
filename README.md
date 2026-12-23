@@ -5,6 +5,187 @@ The package has no table and imports no other catalog package. The app passes
 two functions that return the months, and every number is worked out from
 those rows.
 
+## Integration
+
+Each block below is copied from the `services` reference app, where the
+build type checks it.
+
+### Install
+
+```bash Terminal
+elements install @elements/metrics-cash
+```
+
+The package has no table and reads cash, revenue and expenses through two
+hooks, so the app also needs a package that keeps the books. The `services`
+app installs `@elements/accounting-ledger`.
+
+### Config Keys
+
+```jsoc config.jsoc
+metricsCash: {
+  monthPath: "/b/books/statements?span=month&period=",
+  currency: "USD",
+},
+```
+
+`monthPath` is the start of the link to one month's statements. The package
+adds the month, such as `2026-08`, to its end, and a month of a chart or of
+the table opens that link. The value above is the statements page of
+`@elements/accounting-ledger`. `currency` is the currency every amount is
+written in. Both keys work in development with no value: with no `monthPath`
+a month is plain text, and `currency` is `"USD"`. Neither key needs another
+value in production.
+
+### Setup
+
+The `configure` call goes in the app's `setup/packages.ts`, which the web
+server, the job worker and the tests all run.
+
+```ts setup/packages.ts
+import config from "#config";
+import * as metricsCash from "@elements/metrics-cash";
+import { authorizeMetricsCash } from "#app/shared/guard";
+import { cashByMonth, incomeByMonth } from "#app/shared/metrics/cash";
+
+metricsCash.configure(config.metricsCash, {
+  authorize: authorizeMetricsCash,
+  cashByMonth: () => cashByMonth(),
+  incomeByMonth,
+});
+```
+
+### Routes
+
+The package has one page and no router. The app routes the page in
+`index.ts`, at a path the app chooses.
+
+```ts index.ts
+import metricsRunway from "#app/pages/metrics/runway";
+
+app.route("/b/metrics/runway", metricsRunway);
+```
+
+The route is a wrapper page of the app: a folder with two files. `index.ts`
+calls the package's `load(req, res)`, and `template.ehtml` holds `<html>`,
+the app's layout and the package's template. `shellFor`, `Shell`,
+`SiteLayout`, the favicon and `style.css` are the app's own files.
+
+```ts app/pages/metrics/runway/index.ts
+import { Request, Response } from "@elements/app";
+import load from "@elements/metrics-cash/pages/runway";
+import { shellFor } from "#app/shared/shell";
+import html from "./template";
+
+export default function route(req: Request, res: Response) {
+  return new html({
+    shell: shellFor(req),
+    data: load(req, res),
+  });
+}
+```
+
+```ehtml app/pages/metrics/runway/template.ehtml
+import "./style.css";
+import favicon from "#app/shared/assets/favicons/favicon.svg";
+import type { RunwayData } from "@elements/metrics-cash/pages/runway";
+import { Runway } from "@elements/metrics-cash/pages/runway/template";
+import { Shell } from "#app/shared/site";
+import { SiteLayout } from "#app/shared/templates/site-layout";
+
+<html lang="en" class="page-metrics-runway" (
+  shell: Shell = { sidebarOpen: true, userName: "" },
+  data: RunwayData,
+)>
+  <head>
+    <title>{data.title}</title>
+    <meta name="description" content="Cash, net burn, runway and revenue run rate, with cash and burn by month.">
+    <link rel="icon" type="image/svg+xml" href={favicon} />
+  </head>
+  <body>
+    <SiteLayout {shell} active="runway">
+      <Runway {data} />
+    </SiteLayout>
+  </body>
+</html>
+```
+
+### Menu
+
+The page has one menu entry, in the list of the app's menu file,
+`app/shared/templates/site-layout/index.ehtml`. `audience` is a field of the
+`services` app's menu: the app shows the link to people with the finance
+role.
+
+```ts app/shared/templates/site-layout/index.ehtml
+{ page: "runway", label: "Runway", href: "/b/metrics/runway", icon: "calendar", audience: "finance" },
+```
+
+### Hooks
+
+The package has three hooks, and the `configure` call above passes all
+three.
+
+`cashByMonth` and `incomeByMonth` connect the package to
+`@elements/accounting-ledger`. `cashByMonth` returns the cash at the end of
+each month with the cash that came in and went out during the month, and
+`incomeByMonth` returns each month's revenue and expenses. Without the two
+hooks the page throws an `Error` that names the hook to pass. The two
+functions below are from `app/shared/metrics/cash.ts` of the `services`
+app. `journalCash`, `cashAccountIds` and `equityAccountIds` are functions of
+the same file: `journalCash` returns, from the ledger's journal lines, one
+amount for each transaction that changed cash, and the other two return the
+ids of the ledger's cash accounts and equity accounts.
+
+```ts app/shared/metrics/cash.ts
+import * as ledger from "@elements/accounting-ledger";
+import * as metricsCash from "@elements/metrics-cash";
+import type { CashMonth, IncomeMonth } from "@elements/metrics-cash/models";
+
+/** @server */
+export function cashByMonth(asOf: string = new Date().toISOString().slice(0, 10)): CashMonth[] {
+  const history = journalCash(ledger.journalEntries({ to: asOf }), cashAccountIds(), equityAccountIds());
+
+  return metricsCash.cashByMonthOf(history, asOf.slice(0, 7));
+}
+
+/** @server */
+export function incomeByMonth(): IncomeMonth[] {
+  return ledger.incomeByMonth(ledger.listAccounts(), ledger.journalEntries()).map((each) => {
+    return { month: each.month, revenueCents: each.revenueCents, expensesCents: each.costCents };
+  });
+}
+```
+
+`authorize` connects the package to the package that signs people in. The
+package passes the hook a `MetricsCashAction` and allows the action only
+when the hook returns `true`. The `services` app keeps one row for each
+action in `app/shared/guard.ts`, and `@elements/auth` checks the signed-in
+user's roles. `FINANCE` is the app's list of role names,
+`["staff", "finance"]`.
+
+```ts app/shared/guard.ts
+import * as auth from "@elements/auth";
+import { MetricsCashAction } from "@elements/metrics-cash/models";
+import { FINANCE } from "./access";
+
+const METRICS_CASH: Record<MetricsCashAction, string[]> = {
+  [MetricsCashAction.Read]: FINANCE,
+};
+
+/** @server */
+export function authorizeMetricsCash(action: MetricsCashAction): boolean {
+  auth.requireRoles(METRICS_CASH[action]);
+
+  return true;
+}
+```
+
+## Tables
+
+The package has no table, no migration and no Postgres enum. It writes no
+rows.
+
 ## Definitions
 
 - **Cash** is the balance of the cash accounts in the app's books, as the
@@ -22,32 +203,17 @@ those rows.
   and the burn fell over the last three complete months, the month it reaches
   zero at the same rate is returned as `Projected`.
 
-## Configure
+## Configuration
 
-```ts
-// setup/packages.ts
-import * as metricsCash from "@elements/metrics-cash";
-
-metricsCash.configure(config.metricsCash, {
-  authorize: (action) => {
-    switch (action) {
-      case metricsCash.MetricsCashAction.Read:
-        return isFinance();
-    }
-  },
-  cashByMonth,
-  incomeByMonth,
-});
-```
-
-Options, from the app's `config.jsoc`:
+"Integration" above has the `configure` call as an app writes it. The
+options come from the app's `config.jsoc`:
 
 | Option | Type | Default | What it sets |
 |---|---|---|---|
 | `monthPath` | `string` | `""` | The start of the link to one month's statements. The month, `2026-08`, is added to its end. Empty, a month is plain text. |
 | `currency` | `string` | `"USD"` | The currency every amount is written in. |
 
-Hooks:
+## Hooks
 
 | Hook | Type | What it does |
 |---|---|---|
@@ -55,11 +221,13 @@ Hooks:
 | `cashByMonth` | `() => CashMonth[] \| Promise<CashMonth[]>` | Each month up to the running one: `{ month, endingCents, inCents, outCents }`. Money moved between two of the company's own accounts is neither cash in nor cash out, and neither is an opening balance. `cashByMonthOf` builds the rows from openings and movements and keeps that rule. |
 | `incomeByMonth` | `() => IncomeMonth[] \| Promise<IncomeMonth[]>` | Each month's `{ month, revenueCents, expensesCents }`. |
 
+## Permissions
+
 | `MetricsCashAction` | Guards |
 |---|---|
 | `Read` | The runway page's `load`. |
 
-## Functions
+## Exports
 
 Server functions, which call the hooks:
 
@@ -84,13 +252,6 @@ Pure functions, which take rows:
 | `cashSummaryOf(cash, income, asOf)` | `CashSummary`, from rows. |
 | `addMonths`, `addMonthsToDay`, `addDays`, `dayOf`, `monthOf` | Calendar arithmetic on `"2026-12"` and `"2026-12-22"`. |
 
-## Templates
-
-| Import | Tag | Attributes |
-|---|---|---|
-| `@elements/metrics-cash/templates/cash-chart` | `<CashChart>` | `months`, `onMonth`, `currency` |
-| `@elements/metrics-cash/templates/burn-chart` | `<BurnChart>` | `months`, `onMonth`, `currency` |
-
 ## Pages
 
 | Folder | Tag | Data type | Route in an app | `load` checks |
@@ -99,31 +260,18 @@ Pure functions, which take rows:
 
 The page's `<h1>` is the `title` its `load` returns, which is `"Runway"`. An
 app that names the page differently in its menu sets `data.title` in its
-route before it renders the template.
+route before it renders the template. "Routes" in "Integration" has the two
+files of an app page.
 
-```ts
-// app/pages/metrics/runway/index.ts
-import { Request, Response } from "@elements/app";
-import load from "@elements/metrics-cash/pages/runway";
-import html from "./template";
+## Templates
 
-export default function route(req: Request, res: Response) {
-  return new html({ data: load(req, res) });
-}
-```
+| Import | Tag | Attributes |
+|---|---|---|
+| `@elements/metrics-cash/templates/cash-chart` | `<CashChart>` | `months`, `onMonth`, `currency` |
+| `@elements/metrics-cash/templates/burn-chart` | `<BurnChart>` | `months`, `onMonth`, `currency` |
 
-```ehtml
-// app/pages/metrics/runway/template.ehtml
-import "./style.css";
-import type { RunwayData } from "@elements/metrics-cash/pages/runway";
-import { Runway } from "@elements/metrics-cash/pages/runway/template";
+## Tests
 
-<html lang="en" (data: RunwayData)>
-  <head>
-    <title>{data.title}</title>
-  </head>
-  <body>
-    <Runway {data} />
-  </body>
-</html>
-```
+`src/test.ts` checks the `authorize` hook and the runway page.
+`src/metrics.test.ts` checks each pure function over rows written in the
+file.
