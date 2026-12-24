@@ -34,7 +34,9 @@ metricsCash.configure({}, {
 
 The page refuses every request without `authorize`, and throws an `Error`
 that names the hook without `cashByMonth` or `incomeByMonth`. With the two
-empty lists the page says "No cash yet."
+empty lists the page says "No cash yet." The package stores nothing and
+reads no bank account: it calls both hooks on each page load, and every
+number comes from their rows.
 
 ### Routes
 
@@ -128,30 +130,6 @@ The services scaffold shows this package in a full app:
 `apps/services/setup/packages.ts`, `apps/services/app/shared/metrics/cash.ts`
 and `apps/services/app/pages/metrics/runway/template.ehtml`.
 
-## Configuration
-
-`configure(opts?: MetricsCashOptions, hooks?: MetricsCashHooks): void`
-
-| Option | Type | Default | Meaning |
-|---|---|---|---|
-| `currency` | `string` | `"USD"` | The currency every amount is written in. |
-
-## Hooks
-
-The package waits for each hook, so a hook can be `async`.
-
-| Hook | Type | Returns |
-|---|---|---|
-| `authorize` | `(action: MetricsCashAction) => boolean \| Promise<boolean>` | `true` to allow the action. Any other value refuses with a `ForbiddenError`, and so does no hook. An error the hook throws, such as an `AuthError`, is thrown on unchanged. |
-| `cashByMonth` | `() => CashMonth[] \| Promise<CashMonth[]>` | Each month up to the running one: `{ month, endingCents, inCents, outCents }`. Money moved between two of the company's own accounts is neither cash in nor cash out, and neither is an opening balance. |
-| `incomeByMonth` | `() => IncomeMonth[] \| Promise<IncomeMonth[]>` | Each month's `{ month, revenueCents, expensesCents }`. |
-
-## Permissions
-
-| `MetricsCashAction` | Functions that pass it |
-|---|---|
-| `Read` | The runway page's `load`. |
-
 ## Exports
 
 Each function is exported from `@elements/metrics-cash`, and each type and
@@ -161,11 +139,11 @@ from their arguments.
 
 | Function | Returns |
 |---|---|
-| `cashSummary(asOf?)` | `CashSummary`: every number of the runway page, for a day. |
+| `cashSummary(asOf?)` | `CashSummary`: every number of the runway page, for a day. Its members are `asOf`, `months` (`BurnMonth[]`), `cashCents`, `lastMonth`, `averagedMonths`, `averageBurnCents`, `runway`, `revenueRunRateCents`, `lastMonthRevenueCents`, `expenseRunRateCents` and `cashFlowPositive`. `lastMonth`, `averageBurnCents`, `runway` and the three members about revenue and expenses are null when no month is complete. |
 | `today()` | Today as a UTC day. |
 | `netBurnOf(month)` | Cash out less cash in, in cents. Below zero, cash grew by that much. |
 | `cashByMonthOf(history, lastMonth)` | `CashMonth[]` from a `CashHistory`, which is `{ openings, movements }`, each a list of `{ day, cents }`. A movement is cash in or cash out of its month. An opening is the balance an account held when the books began, or money the owners put in: it adds to the month's ending cash and is no month's cash in. |
-| `burnByMonthOf(cash, asOf)` | `BurnMonth[]`: starting cash, cash in, cash out, net burn and ending cash of each month. |
+| `burnByMonthOf(cash, asOf)` | `BurnMonth[]`: `{ month, startingCents, inCents, outCents, netBurnCents, endingCents, complete }` for each month. `complete` is false for the running month. |
 | `averageBurnOf(months, count?)` | The average net burn of the last three complete months, or null. The running month is not counted. |
 | `runwayOf(cashCents, averageBurnCents, asOf)` | `Runway`: cash divided by the average burn. `RunwayState.Burning` with `months`, `runsOutOn` and `isShort`, or `RunwayState.NotBurning` when the average burn is zero or below. `isShort` is true for fewer than `SHORT_RUNWAY_MONTHS` (6) months. |
 | `runwayTextOf(runway, currency?)` | `RunwayText`: `{ value, detail, tone }`. `value` is `"14.2 months"`, `"Not burning"`, or `"No month yet"` for a runway of null. `detail` is the sentence under the number, such as `"Cash runs out on Feb 22, 2028"`. `tone` is `"good"`, `"bad"` for a short runway, or `"neutral"`. |
@@ -180,8 +158,20 @@ from their arguments.
 | `<CashChart>` | `@elements/metrics-cash/templates/cash-chart` | `months`, `onMonth`, `currency` |
 | `<BurnChart>` | `@elements/metrics-cash/templates/burn-chart` | `months`, `onMonth`, `currency` |
 
-`onMonth: (month: string) => unknown` is called with the month a person
-clicks.
+`months` is the `months` of a `CashSummary`: `<CashChart>` reads `month` and
+`endingCents` of each row, and `<BurnChart>` reads `month` and
+`netBurnCents`. `onMonth: (month: string) => unknown` is called with the
+month a person clicks.
+
+## Hooks
+
+The package waits for each hook, so a hook can be `async`.
+
+| Hook | Type | Returns |
+|---|---|---|
+| `authorize` | `(action: MetricsCashAction) => boolean \| Promise<boolean>` | `true` to allow the action. Any other value refuses with a `ForbiddenError`, and so does no hook. An error the hook throws, such as an `AuthError`, is thrown on unchanged. |
+| `cashByMonth` | `() => CashMonth[] \| Promise<CashMonth[]>` | Each month up to the running one: `{ month, endingCents, inCents, outCents }`. Money moved between two of the company's own accounts is neither cash in nor cash out, and neither is an opening balance. |
+| `incomeByMonth` | `() => IncomeMonth[] \| Promise<IncomeMonth[]>` | Each month's `{ month, revenueCents, expensesCents }`. |
 
 ## Pages
 
@@ -191,6 +181,20 @@ clicks.
 
 `RunwayLinks` is `{ month: ((month: string) => string) | null }`. The page's
 `<h1>` is `data.title`, which `load` sets to `"Runway"`.
+
+## Configuration
+
+`configure(opts?: MetricsCashOptions, hooks?: MetricsCashHooks): void`
+
+| Option | Type | Default | Meaning |
+|---|---|---|---|
+| `currency` | `string` | `"USD"` | The currency every amount is written in. |
+
+## Permissions
+
+| `MetricsCashAction` | Functions that pass it |
+|---|---|
+| `Read` | The runway page's `load`. |
 
 ## Tests
 
