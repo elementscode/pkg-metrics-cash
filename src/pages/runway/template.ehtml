@@ -238,7 +238,7 @@ function newestFirst(months: BurnMonth[]): BurnMonth[] {
            title="No cash yet." description="The months appear here once the books have a bank entry." />
 
     <div e:if={data.summary.months.length > 0} class="metrics-cash-charts">
-      <Card title="Cash by month" description="At the end of each month.">
+      <Card title="Ending cash by month" description="At the end of each month.">
         <CardContent>
           <CashChart months={data.summary.months} onMonth={(month: string) => openMonth(links, month)} currency={data.currency} />
         </CardContent>
@@ -251,8 +251,8 @@ function newestFirst(months: BurnMonth[]): BurnMonth[] {
       </Card>
     </div>
 
-    <TableFrame e:if={data.summary.months.length > 0} title="Cash by Month">
-      <Table label="Cash by month">
+    <TableFrame e:if={data.summary.months.length > 0} title="Cash in and out by month">
+      <Table label="Cash in and out by month">
         <table>
           <thead>
             <tr>
