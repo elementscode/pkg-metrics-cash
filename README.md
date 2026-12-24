@@ -1,10 +1,11 @@
 # @elements/metrics-cash
 
 Cash burn, runway and run rate for a company, with one page that shows them.
-The package has no table and reads no bank account: the app passes two hooks
-that return the months, and the package calls them on each page load. Money
-is an integer number of cents, a month is `"2026-08"` and a day
-`"2026-08-31"`.
+The app passes two hooks that return the months of cash and income from its
+books, and the package calls them on each page load. Money is an integer
+number of cents, a month is `"2026-08"` and a day `"2026-08-31"`.
+
+Its page: https://elements.dev/packages/@elements/metrics-cash
 
 ## Integration
 
