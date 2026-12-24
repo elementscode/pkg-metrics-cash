@@ -2,13 +2,11 @@
 
 Cash burn, runway and run rate for a company, with one page that shows them.
 The package has no table and imports no other catalog package. The app passes
-two functions that return the months, and every number is worked out from
-those rows.
+two hooks that return the months, and the package computes every number from
+those rows. Money is an integer number of cents, a month is written
+`"2026-08"` and a day `"2026-08-31"`.
 
 ## Integration
-
-Each block below is copied from the `services` scaffold, where the
-build type checks it.
 
 ### Install
 
@@ -16,134 +14,86 @@ build type checks it.
 elements install @elements/metrics-cash
 ```
 
-The package has no table and reads cash, revenue and expenses through two
-hooks, so the app also needs a package that keeps the books. The `services`
-app installs `@elements/accounting-ledger`.
-
 ### Config Keys
 
-```jsoc config.jsoc
-metricsCash: {
-  currency: "USD",
-},
-```
-
-`currency` is the currency every amount is written in. The key works in
-development with no value, because `currency` is then `"USD"`, and it needs
-no other value in production. The section holds no path: the app's
-`index.ts` routes the page, and the app's wrapper template passes the page
-its links.
+No key must be set. The one option, `currency`, has a working default, listed
+under "Configuration".
 
 ### Setup
 
-The `configure` call goes in the app's `setup/packages.ts`, which the web
-server, the job worker and the tests all run.
-
 ```ts setup/packages.ts
-import config from "#config";
+import { session } from "@elements/app";
 import * as metricsCash from "@elements/metrics-cash";
-import { authorizeMetricsCash } from "#app/shared/guard";
-import { cashByMonth, incomeByMonth } from "#app/shared/metrics/cash";
 
-metricsCash.configure(config.metricsCash, {
-  authorize: authorizeMetricsCash,
-  cashByMonth: () => cashByMonth(),
-  incomeByMonth,
+metricsCash.configure({}, {
+  authorize: () => session.isLoggedIn(),
+  cashByMonth: () => [],
+  incomeByMonth: () => [],
 });
 ```
 
+The page refuses every request without `authorize`, and throws an `Error`
+that names the hook without `cashByMonth` or `incomeByMonth`. With the two
+empty lists the page says "No cash yet."
+
 ### Routes
 
-The package has one page and no router. The app routes the page in
-`index.ts`, at a path the app chooses.
+This one page works by itself: the runway page.
 
 ```ts index.ts
 import metricsRunway from "#app/pages/metrics/runway";
 
-app.route("/b/metrics/runway", metricsRunway);
+app.route("/metrics/runway", metricsRunway);
 ```
-
-The route is a wrapper page of the app: a folder with two files. `index.ts`
-calls the package's `load(req, res)`, and `template.ehtml` holds `<html>`,
-the app's layout and the package's template. `shellFor`, `Shell`,
-`SiteLayout`, the favicon and `style.css` are the app's own files.
-
-The wrapper template passes `<Runway>` its `links`. `links.month` is given a
-month, such as `2026-08`, and returns the address of the app's page for that
-month. A month of a chart and of the table opens that address. The example
-returns the statements page of `@elements/accounting-ledger`, at the path
-this app routes it.
 
 ```ts app/pages/metrics/runway/index.ts
 import { Request, Response } from "@elements/app";
 import load from "@elements/metrics-cash/pages/runway";
-import { shellFor } from "#app/shared/shell";
 import html from "./template";
 
 export default function route(req: Request, res: Response) {
   return new html({
-    shell: shellFor(req),
     data: load(req, res),
   });
 }
 ```
 
 ```ehtml app/pages/metrics/runway/template.ehtml
-import "./style.css";
-import favicon from "#app/shared/assets/favicons/favicon.svg";
+import "#app/shared/styles/page.css";
 import type { RunwayData } from "@elements/metrics-cash/pages/runway";
 import { Runway } from "@elements/metrics-cash/pages/runway/template";
-import { Shell } from "#app/shared/site";
-import { SiteLayout } from "#app/shared/templates/site-layout";
 
-<html lang="en" class="page-metrics-runway" (
-  shell: Shell = { sidebarOpen: true, userName: "" },
+<html lang="en" (
   data: RunwayData,
 )>
   <head>
     <title>{data.title}</title>
-    <meta name="description" content="Cash, net burn, runway and revenue run rate, with cash and burn by month.">
-    <link rel="icon" type="image/svg+xml" href={favicon} />
   </head>
   <body>
-    <SiteLayout {shell} active="runway">
-      <Runway
-        {data}
-        links={{
-          month: (month) => `/b/books/statements?span=month&period=${month}`,
-        }}
-      />
-    </SiteLayout>
+    <Runway {data} links={{ month: null }} />
   </body>
 </html>
 ```
 
+`month` is the app's page for one month, such as the month's statements. With
+`null` a month of the table is text with no link and a click on a month of a
+chart opens nothing. An app that routes the statements page of
+`@elements/accounting-ledger` at `/books/statements` passes
+``month: (month: string) => `/books/statements?span=month&period=${month}` ``
+in place of the `null`. The function is given the month as `"2026-08"`.
+
 ### Menu
 
-The page has one menu entry, in the list of the app's menu file,
-`app/shared/templates/site-layout/index.ehtml`. `audience` is a field of the
-`services` scaffold's menu: the app shows the link to people with the finance
-role.
-
-```ts app/shared/templates/site-layout/index.ehtml
-{ page: "runway", label: "Runway", href: "/b/metrics/runway", icon: "calendar", audience: "finance" },
-```
+- Path: `/metrics/runway`
+- Label: "Runway"
+- Icon: `calendar`
 
 ### Hooks
 
-The package has three hooks, and the `configure` call above passes all
-three.
-
-`cashByMonth` and `incomeByMonth` connect the package to
-`@elements/accounting-ledger`. `cashByMonth` returns the cash at the end of
-each month with the cash that came in and went out during the month, and
-`incomeByMonth` returns each month's revenue and expenses. Without the two
-hooks the page throws an `Error` that names the hook to pass. The two
-functions below are from `app/shared/metrics/cash.ts` of the `services`
-app. `journalCash`, `cashAccountIds` and `equityAccountIds` are functions of
-the same file: `journalCash` returns, from the ledger's journal lines, one
-amount for each transaction that changed cash, and the other two return the
-ids of the ledger's cash accounts and equity accounts.
+`cashByMonth` and `incomeByMonth` are the two hooks the package cannot work
+without. An app with no ledger returns `[]` from both, as in "Setup". An app
+with `@elements/accounting-ledger` returns the ledger's months, and passes
+the two functions below in place of the two `() => []`.
 
 ```ts app/shared/metrics/cash.ts
 import * as ledger from "@elements/accounting-ledger";
@@ -151,10 +101,15 @@ import * as metricsCash from "@elements/metrics-cash";
 import type { CashMonth, IncomeMonth } from "@elements/metrics-cash/models";
 
 /** @server */
-export function cashByMonth(asOf: string = new Date().toISOString().slice(0, 10)): CashMonth[] {
-  const history = journalCash(ledger.journalEntries({ to: asOf }), cashAccountIds(), equityAccountIds());
+export function cashByMonth(): CashMonth[] {
+  const cash = new Set(ledger.cashAccounts().map((account) => account.id));
 
-  return metricsCash.cashByMonthOf(history, asOf.slice(0, 7));
+  const movements = ledger
+    .journalEntries()
+    .filter((line) => cash.has(line.accountId))
+    .map((line) => ({ day: ledger.toDay(line.postedOn), cents: line.debitCents - line.creditCents }));
+
+  return metricsCash.cashByMonthOf({ openings: [], movements }, new Date().toISOString().slice(0, 7));
 }
 
 /** @server */
@@ -165,129 +120,80 @@ export function incomeByMonth(): IncomeMonth[] {
 }
 ```
 
-`authorize` connects the package to the package that signs people in. The
-package passes the hook a `MetricsCashAction` and allows the action only
-when the hook returns `true`. The `services` scaffold keeps one row for each
-action in `app/shared/guard.ts`, and `@elements/auth` checks the signed-in
-user's roles. `FINANCE` is the app's list of role names,
-`["staff", "finance"]`.
+This `cashByMonth` counts every journal line of a cash account as cash in or
+cash out. The scaffold's function also leaves out a transfer between two cash
+accounts and counts money the owners paid in as an opening.
 
-```ts app/shared/guard.ts
-import * as auth from "@elements/auth";
-import { MetricsCashAction } from "@elements/metrics-cash/models";
-import { FINANCE } from "./access";
-
-const METRICS_CASH: Record<MetricsCashAction, string[]> = {
-  [MetricsCashAction.Read]: FINANCE,
-};
-
-/** @server */
-export function authorizeMetricsCash(action: MetricsCashAction): boolean {
-  auth.requireRoles(METRICS_CASH[action]);
-
-  return true;
-}
-```
-
-## Tables
-
-The package has no table, no migration and no Postgres enum. It writes no
-rows.
-
-## Definitions
-
-- **Cash** is the balance of the cash accounts in the app's books, as the
-  `cashByMonth` hook returns it.
-- **Net burn** of a month is cash out less cash in. Below zero, cash grew by
-  that much.
-- **Average burn** is the average net burn of the last three complete months.
-  The month that is running is not counted.
-- **Runway** is cash divided by the average burn, with the day cash reaches
-  zero. When the average burn is zero or below, the result is the
-  `NotBurning` state, which has no number of months and no day.
-- **Revenue run rate** is the revenue of the last complete month times 12.
-- **Cash-flow positive** is the first month of the run of complete months, up
-  to the last one, in which cash did not go down. When cash still goes down
-  and the burn fell over the last three complete months, the month it reaches
-  zero at the same rate is returned as `Projected`.
+The services scaffold shows this package in a full app:
+`apps/services/setup/packages.ts`, `apps/services/app/shared/metrics/cash.ts`
+and `apps/services/app/pages/metrics/runway/template.ehtml`.
 
 ## Configuration
 
-"Integration" above has the `configure` call as an app writes it. The
-options come from the app's `config.jsoc`:
+`configure(opts?: MetricsCashOptions, hooks?: MetricsCashHooks): void`
 
-| Option | Type | Default | What it sets |
+| Option | Type | Default | Meaning |
 |---|---|---|---|
 | `currency` | `string` | `"USD"` | The currency every amount is written in. |
 
 ## Hooks
 
-| Hook | Type | What it does |
+The package waits for each hook, so a hook can be `async`.
+
+| Hook | Type | Returns |
 |---|---|---|
-| `authorize` | `(action: MetricsCashAction) => boolean \| Promise<boolean>` | Returns `true` to allow the action. `false`, no return value or a throw refuses. With none passed, the page refuses. The package waits for it, so it can read roles from the database. A hook may throw `AuthError` so a person who is not signed in is sent to sign in. |
-| `cashByMonth` | `() => CashMonth[] \| Promise<CashMonth[]>` | Each month up to the running one: `{ month, endingCents, inCents, outCents }`. Money moved between two of the company's own accounts is neither cash in nor cash out, and neither is an opening balance. `cashByMonthOf` builds the rows from openings and movements and keeps that rule. |
+| `authorize` | `(action: MetricsCashAction) => boolean \| Promise<boolean>` | `true` to allow the action. Any other value refuses with a `ForbiddenError`, and so does no hook. An error the hook throws, such as an `AuthError`, is thrown on unchanged. |
+| `cashByMonth` | `() => CashMonth[] \| Promise<CashMonth[]>` | Each month up to the running one: `{ month, endingCents, inCents, outCents }`. Money moved between two of the company's own accounts is neither cash in nor cash out, and neither is an opening balance. |
 | `incomeByMonth` | `() => IncomeMonth[] \| Promise<IncomeMonth[]>` | Each month's `{ month, revenueCents, expensesCents }`. |
 
 ## Permissions
 
-| `MetricsCashAction` | Guards |
+| `MetricsCashAction` | Functions that pass it |
 |---|---|
 | `Read` | The runway page's `load`. |
 
 ## Exports
 
-Server functions, which call the hooks:
+Each function is exported from `@elements/metrics-cash`, and each type and
+enum also from `@elements/metrics-cash/models`. `cashSummary` and `today`
+have the `@server` build tag and call the hooks. The other functions compute
+from their arguments.
 
 | Function | Returns |
 |---|---|
-| `cashSummary(asOf?)` | `CashSummary`: every number below, for a day. |
+| `cashSummary(asOf?)` | `CashSummary`: every number of the runway page, for a day. |
 | `today()` | Today as a UTC day. |
-
-Pure functions, which take rows:
-
-| Function | Returns |
-|---|---|
-| `netBurnOf(month)` | Cash out less cash in, in cents. |
-| `cashByMonthOf(history, lastMonth)` | `CashMonth[]` from a `CashHistory`, which is `{ openings, movements }`, each a list of `{ day, cents }`. A movement is cash in or cash out of its month. An opening is the balance an account held when the books began, or money the owners put in: it adds to the month's ending cash and is no month's cash in, so it never lowers a burn. |
+| `netBurnOf(month)` | Cash out less cash in, in cents. Below zero, cash grew by that much. |
+| `cashByMonthOf(history, lastMonth)` | `CashMonth[]` from a `CashHistory`, which is `{ openings, movements }`, each a list of `{ day, cents }`. A movement is cash in or cash out of its month. An opening is the balance an account held when the books began, or money the owners put in: it adds to the month's ending cash and is no month's cash in. |
 | `burnByMonthOf(cash, asOf)` | `BurnMonth[]`: starting cash, cash in, cash out, net burn and ending cash of each month. |
-| `averageBurnOf(months, count?)` | The average net burn of the last complete months, or null. |
-| `runwayOf(cashCents, averageBurnCents, asOf)` | `Runway`: `Burning` with `months`, `runsOutOn` and `isShort`, or `NotBurning`. `isShort` is true for fewer than `SHORT_RUNWAY_MONTHS` (6) months. |
-| `runwayTextOf(runway, currency?)` | `RunwayText`: `{ value, detail, tone }`, the runway in words. `value` is `"14.2 months"`, `"Not burning"`, or `"No month yet"` for a runway of `null`. `detail` is the sentence under the number, such as `"Cash runs out on Feb 22, 2028"`. `tone` is `"good"` for cash that is not going down, `"bad"` for a short runway and `"neutral"` otherwise. The runway page calls it. An app passes its result to any other page that shows the runway, so the words of a runway are written in this one function. |
+| `averageBurnOf(months, count?)` | The average net burn of the last three complete months, or null. The running month is not counted. |
+| `runwayOf(cashCents, averageBurnCents, asOf)` | `Runway`: cash divided by the average burn. `RunwayState.Burning` with `months`, `runsOutOn` and `isShort`, or `RunwayState.NotBurning` when the average burn is zero or below. `isShort` is true for fewer than `SHORT_RUNWAY_MONTHS` (6) months. |
+| `runwayTextOf(runway, currency?)` | `RunwayText`: `{ value, detail, tone }`. `value` is `"14.2 months"`, `"Not burning"`, or `"No month yet"` for a runway of null. `detail` is the sentence under the number, such as `"Cash runs out on Feb 22, 2028"`. `tone` is `"good"`, `"bad"` for a short runway, or `"neutral"`. |
 | `revenueRunRateOf(income, asOf)` | The last complete month's revenue times 12, or null. |
 | `expenseRunRateOf(income, asOf)` | The last complete month's expenses times 12, or null. |
-| `cashFlowPositiveOf(months)` | `CashFlowPositive`: `Positive` with `since`, `Projected` with `month`, or `Unknown`. |
+| `cashFlowPositiveOf(months)` | `CashFlowPositive`. `Positive` with `since`: the first month of the run of complete months, up to the last one, in which cash did not go down. `Projected` with `month`: cash still goes down, the burn fell over the last three complete months, and it reaches zero in that month at the same rate. Otherwise `Unknown`. |
 | `cashSummaryOf(cash, income, asOf)` | `CashSummary`, from rows. |
-| `addMonths`, `addMonthsToDay`, `addDays`, `dayOf`, `monthOf` | Calendar arithmetic on `"2026-12"` and `"2026-12-22"`. |
+| `addMonths`, `addMonthsToDay`, `addDays`, `dayOf`, `monthOf` | Calendar arithmetic on months and days. |
+
+| Template | Import | Attributes |
+|---|---|---|
+| `<CashChart>` | `@elements/metrics-cash/templates/cash-chart` | `months`, `onMonth`, `currency` |
+| `<BurnChart>` | `@elements/metrics-cash/templates/burn-chart` | `months`, `onMonth`, `currency` |
+
+`onMonth: (month: string) => unknown` is called with the month a person
+clicks.
 
 ## Pages
 
-| Folder | Tag | Data type | Links type | Route in an app | `load` checks |
-|---|---|---|---|---|---|
-| `pages/runway` | `<Runway>` | `RunwayData` | `RunwayLinks` | A path the app chooses, such as `/metrics/runway` | `MetricsCashAction.Read` |
+| Folder | Tag | Data type | Links type | `load` checks |
+|---|---|---|---|---|
+| `pages/runway` | `<Runway>` | `RunwayData` | `RunwayLinks` | `MetricsCashAction.Read` |
 
-`<Runway>` takes two attributes, `data` and `links`, and both are required.
-`RunwayLinks` is exported from `@elements/metrics-cash/pages/runway`:
-
-```ts src/pages/runway/index.ts
-export interface RunwayLinks {
-  month: (month: string) => string;
-}
-```
-
-The page's `<h1>` is the `title` its `load` returns, which is `"Runway"`. An
-app that names the page differently in its menu sets `data.title` in its
-route before it renders the template. "Routes" in "Integration" has the two
-files of an app page.
-
-## Templates
-
-| Import | Tag | Attributes |
-|---|---|---|
-| `@elements/metrics-cash/templates/cash-chart` | `<CashChart>` | `months`, `onMonth`, `currency` |
-| `@elements/metrics-cash/templates/burn-chart` | `<BurnChart>` | `months`, `onMonth`, `currency` |
+`RunwayLinks` is `{ month: ((month: string) => string) | null }`. The page's
+`<h1>` is `data.title`, which `load` sets to `"Runway"`.
 
 ## Tests
 
 `src/test.ts` checks the `authorize` hook and the runway page.
-`src/metrics.test.ts` checks each pure function over rows written in the
-file.
+`src/metrics.test.ts` checks each function that computes from its arguments,
+over rows written in the file.
