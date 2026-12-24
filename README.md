@@ -23,17 +23,30 @@ Configuration.
 ### Setup
 
 ```ts setup/packages.ts
-import { session } from "@elements/app";
+import * as auth from "@elements/auth";
 import * as metricsCash from "@elements/metrics-cash";
+import { MetricsCashAction } from "@elements/metrics-cash/models";
 
 metricsCash.configure({}, {
-  authorize: () => session.isLoggedIn(),
+  authorize: (action) => {
+    switch (action) {
+      case MetricsCashAction.Read:
+        auth.requireRoles(["finance"]);
+
+        return true;
+
+      default:
+        return false;
+    }
+  },
   cashByMonth: () => [],
   incomeByMonth: () => [],
 });
 ```
 
-All three hooks are required: the page throws without one. With the two
+All three hooks are required: the page throws without one. This `authorize`
+allows the runway page to a user with the `finance` role of
+`@elements/auth`, which reads the user's roles from its tables. With the two
 empty lists the page says "No cash yet."
 
 ### Routes
@@ -128,7 +141,7 @@ package awaits each hook.
 
 | Hook | Type | Returns |
 |---|---|---|
-| `authorize` | `(action: MetricsCashAction) => boolean \| Promise<boolean>` | `true` to allow the action. Any other value, and no hook, is a `ForbiddenError`. An error the hook throws is thrown on unchanged. The one action is `MetricsCashAction.Read`, which the runway page's `load` passes. |
+| `authorize` | `(action: MetricsCashAction) => boolean \| Promise<boolean>` | `true` to allow the action. Any other value, and no hook, is a `ForbiddenError`. An error the hook throws is thrown on unchanged. With nobody signed in the package throws `ForbiddenError` and does not call the hook. The one action is `MetricsCashAction.Read`, which the runway page's `load` passes. |
 | `cashByMonth` | `() => CashMonth[] \| Promise<CashMonth[]>` | Each month up to the running one: `{ month, endingCents, inCents, outCents }`. Money moved between two of the company's own accounts is neither cash in nor cash out, and neither is an opening balance. |
 | `incomeByMonth` | `() => IncomeMonth[] \| Promise<IncomeMonth[]>` | Each month's `{ month, revenueCents, expensesCents }`. |
 
