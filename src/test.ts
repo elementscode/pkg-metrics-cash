@@ -1,5 +1,5 @@
-import { Request, Response, test, equal } from "@elements/app";
-import { configure } from "./configure";
+import { Request, Response, session, test, equal } from "@elements/app";
+import { MetricsCashHooks, MetricsCashOptions, configure as setHooks } from "./configure";
 import { dayOf, addMonths, monthOf } from "./metrics";
 import { CashMonth, IncomeMonth, MetricsCashAction, RunwayState } from "./models";
 import load from "./pages/runway";
@@ -9,6 +9,16 @@ import { cashSummary } from "./services";
 /* A page's load function is given a request and a response. The runway page uses neither. */
 const REQ = {} as Request;
 const RES = {} as Response;
+
+/*
+ * Sets the package up as an app does and signs a user in, because the
+ * package refuses a request with no user before it asks a hook. A test
+ * starts with nobody signed in. signed-out.test.ts tests that refusal.
+ */
+function configure(opts?: MetricsCashOptions, fns?: MetricsCashHooks): void {
+  session.login("019b0000-0000-7000-8000-0000000000a1");
+  setHooks(opts, fns);
+}
 
 /* The runway page's links, as an app's wrapper template passes them. */
 const LINKS = { month: (month: string) => `/books/statements?span=month&period=${month}` };
