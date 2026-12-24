@@ -28,16 +28,17 @@ export const AVERAGED_MONTHS = 3;
 /**
  * What each number of the runway page is, in a sentence or two, as the
  * functions below work it out. The page shows the sentence behind the info
- * button of the number's card. A sentence changes with its function.
+ * button of the number's card. A sentence changes with its function, and
+ * none explains a term with the term itself.
  */
 export const ABOUT = {
-  cash: "Cash today: the opening balances of the cash accounts in the books, plus all cash in, less all cash out.",
+  cash: "The money the company holds today: the opening balances of the cash accounts in the books plus the money that came in, less the money that went out.",
   netBurn:
-    "Net burn: cash out less cash in over the last complete month. An opening balance is not cash in. A net burn below zero means cash grew.",
+    "The money that went out less the money that came in over the last complete month. An opening balance is not money that came in. Below zero, more came in than went out.",
   runway:
-    "Runway: cash today divided by the average net burn of the last three complete months. With an average of zero or below, cash is not going down.",
+    "How many months the money lasts: the balance today divided by the average, over the last three complete months, of money out less money in.",
   revenueRunRate:
-    "Revenue run rate: the revenue of the last complete month times 12. The expenses under it are the expenses of that month times 12.",
+    "The revenue of the last complete month times 12. The expenses under it are the expenses of that month times 12.",
 };
 
 /** The day of a time as a UTC day, "2026-12-22". */
