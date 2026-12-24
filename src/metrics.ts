@@ -26,6 +26,14 @@ import { dayName, money } from "./format";
 export const AVERAGED_MONTHS = 3;
 
 /**
+ * The longest runway and the furthest cash-flow positive month the package
+ * works out: 1,200 months, which is 100 years. A calendar has no day for a
+ * runway of millions of months, which is what a very small burn against a
+ * large balance gives.
+ */
+export const LONGEST_MONTHS = 1200;
+
+/**
  * What each number of the runway page is, in a sentence or two, as the
  * functions below work it out. The page shows the sentence behind the info
  * button of the number's card. A sentence changes with its function, and
@@ -207,14 +215,16 @@ export function averageBurnOf(months: BurnMonth[], count: number = AVERAGED_MONT
  * going down and the result says so. It carries no number of months.
  *
  * The day is asOf plus the whole months by the calendar, plus thirty days
- * for each month of the part that is left, rounded to a day.
+ * for each month of the part that is left, rounded to a day. A runway
+ * longer than LONGEST_MONTHS is given as LONGEST_MONTHS, with the day that
+ * many months after asOf.
  */
 export function runwayOf(cashCents: number, averageBurnCents: number, asOf: Day): Runway {
   if (averageBurnCents <= 0) {
     return { state: RunwayState.NotBurning, averageBurnCents };
   }
 
-  const exact = Math.max(cashCents, 0) / averageBurnCents;
+  const exact = Math.min(Math.max(cashCents, 0) / averageBurnCents, LONGEST_MONTHS);
   const whole = Math.floor(exact);
   const days = Math.round((exact - whole) * 30);
   const months = Math.round(exact * 10) / 10;
@@ -328,6 +338,12 @@ export function cashFlowPositiveOf(months: BurnMonth[]): CashFlowPositive {
   }
 
   const monthsToZero = Math.ceil(last.netBurnCents / fallPerMonth);
+
+  // A burn that falls by a cent a month reaches zero in a month no
+  // calendar has, and says nothing about the company.
+  if (monthsToZero > LONGEST_MONTHS) {
+    return { state: CashFlowState.Unknown };
+  }
 
   return { state: CashFlowState.Projected, month: addMonths(last.month, monthsToZero) };
 }
