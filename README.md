@@ -56,20 +56,22 @@ export default function route(req: Request, res: Response) {
 ```
 
 ```ehtml app/pages/metrics/runway/template.ehtml
-import "#app/shared/styles/page.css";
+import "./style.css";
 import type { RunwayData } from "@elements/metrics-cash/pages/runway";
 import { Runway } from "@elements/metrics-cash/pages/runway/template";
 
 <html lang="en" (
   data: RunwayData,
 )>
-  <head>
-    <title>{data.title}</title>
-  </head>
+  <head><title>{data.title}</title></head>
   <body>
     <Runway {data} links={{ month: null }} />
   </body>
 </html>
+```
+
+```css app/pages/metrics/runway/style.css
+@import "#app/shared/styles/page.css";
 ```
 
 `month` is the app's page for one month. With `null` a month is text with no
