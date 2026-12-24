@@ -27,18 +27,21 @@ import * as auth from "@elements/auth";
 import * as metricsCash from "@elements/metrics-cash";
 import { MetricsCashAction } from "@elements/metrics-cash/models";
 
+/** @server */
+export function authorizeMetricsCash(action: MetricsCashAction): boolean {
+  switch (action) {
+    case MetricsCashAction.Read:
+      auth.requireRoles(["finance"]);
+
+      return true;
+
+    default:
+      return false;
+  }
+}
+
 metricsCash.configure({}, {
-  authorize: (action) => {
-    switch (action) {
-      case MetricsCashAction.Read:
-        auth.requireRoles(["finance"]);
-
-        return true;
-
-      default:
-        return false;
-    }
-  },
+  authorize: authorizeMetricsCash,
   cashByMonth: () => [],
   incomeByMonth: () => [],
 });
@@ -141,7 +144,7 @@ package awaits each hook.
 
 | Hook | Type | Returns |
 |---|---|---|
-| `authorize` | `(action: MetricsCashAction) => boolean \| Promise<boolean>` | `true` to allow the action. Any other value, and no hook, is a `ForbiddenError`. An error the hook throws is thrown on unchanged. With nobody signed in the package throws `ForbiddenError` and does not call the hook. The one action is `MetricsCashAction.Read`, which the runway page's `load` passes. |
+| `authorize` | `(action: MetricsCashAction) => boolean \| Promise<boolean>` | `true` to allow the action. Any other value, and no hook, is a `ForbiddenError`. An error the hook throws is thrown on unchanged. With nobody signed in the package throws `AuthError`, which an app's guard sends to sign in, and does not call the hook. The one action is `MetricsCashAction.Read`, which the runway page's `load` passes. |
 | `cashByMonth` | `() => CashMonth[] \| Promise<CashMonth[]>` | Each month up to the running one: `{ month, endingCents, inCents, outCents }`. Money moved between two of the company's own accounts is neither cash in nor cash out, and neither is an opening balance. |
 | `incomeByMonth` | `() => IncomeMonth[] \| Promise<IncomeMonth[]>` | Each month's `{ month, revenueCents, expensesCents }`. |
 
@@ -166,10 +169,10 @@ from their arguments.
 | `cashByMonthOf(history, lastMonth)` | `CashMonth[]` from `{ openings, movements }`, each a list of `{ day, cents }`. A movement is cash in or cash out of its month. An opening is the balance an account held when the books began, or money the owners put in: it adds to the month's ending cash and is no month's cash in. |
 | `burnByMonthOf(cash, asOf)` | `BurnMonth[]`: `{ month, startingCents, inCents, outCents, netBurnCents, endingCents, complete }`. `complete` is false for the running month. |
 | `averageBurnOf(months, count?)` | The average net burn of the last three complete months, or null. |
-| `runwayOf(cashCents, averageBurnCents, asOf)` | `Runway`: cash divided by the average burn. `RunwayState.Burning` with `months`, `runsOutOn` and `isShort`, or `RunwayState.NotBurning` when the average burn is zero or below. `isShort` is true for fewer than `SHORT_RUNWAY_MONTHS` (6) months. |
+| `runwayOf(cashCents, averageBurnCents, asOf)` | `Runway`: cash divided by the average burn. `RunwayState.Burning` with `months`, `runsOutOn` and `isShort`, or `RunwayState.NotBurning` when the average burn is zero or below. `isShort` is true for fewer than `SHORT_RUNWAY_MONTHS` (6) months. The maximum of `months` is 1,200, which is 100 years: a longer runway is given as 1,200. |
 | `runwayTextOf(runway, currency?)` | `{ value, detail, tone }`: `"14.2 months"`, `"Cash runs out on Feb 22, 2028"`, and `"good"`, `"bad"` for a short runway, or `"neutral"`. |
 | `revenueRunRateOf(income, asOf)`, `expenseRunRateOf(income, asOf)` | The last complete month's revenue or expenses times 12, or null. |
-| `cashFlowPositiveOf(months)` | `Positive` with `since`, the first of the latest complete months in a row in which cash did not go down. `Projected` with `month` when the burn fell over the last three complete months and reaches zero in that month at the same rate. Otherwise `Unknown`. |
+| `cashFlowPositiveOf(months)` | `Positive` with `since`, the first of the latest complete months in a row in which cash did not go down. `Projected` with `month` when the burn fell over the last three complete months and reaches zero in that month at the same rate, at most 1,200 months after the last complete month. Otherwise `Unknown`. |
 | `addMonths`, `addMonthsToDay`, `addDays`, `dayOf`, `monthOf` | Calendar arithmetic on months and days. |
 
 `ABOUT.cash`, `ABOUT.netBurn`, `ABOUT.runway` and `ABOUT.revenueRunRate`
