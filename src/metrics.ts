@@ -41,8 +41,22 @@ export const ABOUT = {
     "The revenue of the last complete month times 12. The expenses under it are the expenses of that month times 12.",
 };
 
-/** The day of a time as a UTC day, "2026-12-22". */
+/* Two digits of a month or a day of the month: "03" for 3. */
+function two(value: number): string {
+  return String(value).padStart(2, "0");
+}
+
+/**
+ * The calendar day of a time on the app server's clock, "2026-12-22". The
+ * day is the server's local day, in the time zone its process runs in, so
+ * it is the day a page of the app prints for the same moment.
+ */
 export function dayOf(time: Date): Day {
+  return `${time.getFullYear()}-${two(time.getMonth() + 1)}-${two(time.getDate())}`;
+}
+
+/* A day from a time that calendar arithmetic made at midnight UTC. */
+function utcDay(time: Date): Day {
   return time.toISOString().slice(0, 10);
 }
 
@@ -83,7 +97,7 @@ export function addDays(day: Day, count: number): Day {
 
   time.setUTCDate(time.getUTCDate() + count);
 
-  return dayOf(time);
+  return utcDay(time);
 }
 
 /** The net burn of a month: cash out less cash in. Below zero, cash grew. */

@@ -8,6 +8,7 @@ import {
   cashByMonthOf,
   cashFlowPositiveOf,
   cashSummaryOf,
+  dayOf,
   expenseRunRateOf,
   netBurnOf,
   revenueRunRateOf,
@@ -46,6 +47,13 @@ const GROWING: CashMonth[] = [
   month("2026-11", 580000, 180000, 120000),
   month("2026-12", 585000, 45000, 40000),
 ];
+
+test("the day of a time is the day on the server's clock", () => {
+  // Half past eleven at night on the server's clock is still that day,
+  // in whatever time zone the server runs.
+  equal(dayOf(new Date(2026, 11, 23, 23, 30)), "2026-12-23");
+  equal(dayOf(new Date(2026, 11, 24, 0, 30)), "2026-12-24");
+});
 
 test("the day and month arithmetic follows the calendar", () => {
   equal(addMonths("2026-11", 2), "2027-01");

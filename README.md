@@ -140,7 +140,7 @@ from their arguments.
 | Function | Returns |
 |---|---|
 | `cashSummary(asOf?)` | `CashSummary`: every number of the runway page, for a day. Its members are `asOf`, `months` (`BurnMonth[]`), `cashCents`, `lastMonth`, `averagedMonths`, `averageBurnCents`, `runway`, `revenueRunRateCents`, `lastMonthRevenueCents`, `expenseRunRateCents` and `cashFlowPositive`. `lastMonth`, `averageBurnCents`, `runway` and the three members about revenue and expenses are null when no month is complete. |
-| `today()` | Today as a UTC day. |
+| `today()` | Today on the app server's clock, as its local day. |
 | `netBurnOf(month)` | Cash out less cash in, in cents. Below zero, cash grew by that much. |
 | `cashByMonthOf(history, lastMonth)` | `CashMonth[]` from a `CashHistory`, which is `{ openings, movements }`, each a list of `{ day, cents }`. A movement is cash in or cash out of its month. An opening is the balance an account held when the books began, or money the owners put in: it adds to the month's ending cash and is no month's cash in. |
 | `burnByMonthOf(cash, asOf)` | `BurnMonth[]`: `{ month, startingCents, inCents, outCents, netBurnCents, endingCents, complete }` for each month. `complete` is false for the running month. |
@@ -151,7 +151,7 @@ from their arguments.
 | `expenseRunRateOf(income, asOf)` | The last complete month's expenses times 12, or null. |
 | `cashFlowPositiveOf(months)` | `CashFlowPositive`. `Positive` with `since`: the first month of the run of complete months, up to the last one, in which cash did not go down. `Projected` with `month`: cash still goes down, the burn fell over the last three complete months, and it reaches zero in that month at the same rate. Otherwise `Unknown`. |
 | `cashSummaryOf(cash, income, asOf)` | `CashSummary`, from rows. |
-| `addMonths`, `addMonthsToDay`, `addDays`, `dayOf`, `monthOf` | Calendar arithmetic on months and days. |
+| `addMonths`, `addMonthsToDay`, `addDays`, `dayOf`, `monthOf` | Calendar arithmetic on months and days. `dayOf` gives the day of a time on the app server's clock. |
 
 `ABOUT` holds one or two sentences on each of the four numbers of the runway
 page: `ABOUT.cash`, `ABOUT.netBurn`, `ABOUT.runway` and

@@ -4,10 +4,10 @@ export enum MetricsCashAction {
   Read,
 }
 
-/** A calendar day in UTC, written "2026-12-22". */
+/** A calendar day, written "2026-12-22". */
 export type Day = string;
 
-/** A calendar month in UTC, written "2026-12". */
+/** A calendar month, written "2026-12". */
 export type Month = string;
 
 /** One change of cash on a day, in whole cents: above zero cash came in, below zero it went out. */
