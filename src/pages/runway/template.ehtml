@@ -8,7 +8,7 @@ import { StatCard } from "@elements/ui/stat-card";
 import { Table, TableCell, TableHead } from "@elements/ui/table";
 import { TableFrame } from "@elements/ui/table-frame";
 import { dayName, money, monthLong, monthWord } from "../../format";
-import { runwayTextOf } from "../../metrics";
+import { ABOUT, runwayTextOf } from "../../metrics";
 import { BurnMonth, CashFlowState, CashSummary, RunwayState, RunwayText } from "../../models";
 import { BurnChart } from "../../templates/burn-chart";
 import { CashChart } from "../../templates/cash-chart";
@@ -200,6 +200,7 @@ function newestFirst(months: BurnMonth[]): BurnMonth[] {
     <div class="stat-cards">
       <StatCard
         label="Cash"
+        info={ABOUT.cash}
         value={money(data.summary.cashCents, data.currency)}
         change={cashChange(data)}
         tone={cashTone(data)}
@@ -208,6 +209,7 @@ function newestFirst(months: BurnMonth[]): BurnMonth[] {
 
       <StatCard
         label={data.summary.lastMonth ? `Net burn in ${monthWord(data.summary.lastMonth.month)}` : "Net burn"}
+        info={ABOUT.netBurn}
         value={burnValue(data)}
         change={burnChange(data)}
         tone={burnTone(data)}
@@ -216,6 +218,7 @@ function newestFirst(months: BurnMonth[]): BurnMonth[] {
 
       <StatCard
         label="Runway"
+        info={ABOUT.runway}
         value={runwayText(data).value}
         change={runwayText(data).detail}
         tone={runwayText(data).tone}
@@ -224,6 +227,7 @@ function newestFirst(months: BurnMonth[]): BurnMonth[] {
 
       <StatCard
         label="Revenue run rate"
+        info={ABOUT.revenueRunRate}
         value={runRateValue(data)}
         change={runRateChange(data)}
         note={runRateNote(data)}

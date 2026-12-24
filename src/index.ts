@@ -1,6 +1,7 @@
 export { authorize, configure, MetricsCashHooks, MetricsCashOptions } from "./configure";
 export * from "./models";
 export {
+  ABOUT,
   AVERAGED_MONTHS,
   addDays,
   addMonths,

@@ -25,6 +25,21 @@ import { dayName, money } from "./format";
 /** How many complete months the average burn counts. */
 export const AVERAGED_MONTHS = 3;
 
+/**
+ * What each number of the runway page is, in a sentence or two, as the
+ * functions below work it out. The page shows the sentence behind the info
+ * button of the number's card. A sentence changes with its function.
+ */
+export const ABOUT = {
+  cash: "Cash today: the opening balances of the cash accounts in the books, plus all cash in, less all cash out.",
+  netBurn:
+    "Net burn: cash out less cash in over the last complete month. An opening balance is not cash in. A net burn below zero means cash grew.",
+  runway:
+    "Runway: cash today divided by the average net burn of the last three complete months. With an average of zero or below, cash is not going down.",
+  revenueRunRate:
+    "Revenue run rate: the revenue of the last complete month times 12. The expenses under it are the expenses of that month times 12.",
+};
+
 /** The day of a time as a UTC day, "2026-12-22". */
 export function dayOf(time: Date): Day {
   return time.toISOString().slice(0, 10);

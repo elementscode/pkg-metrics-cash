@@ -153,6 +153,12 @@ from their arguments.
 | `cashSummaryOf(cash, income, asOf)` | `CashSummary`, from rows. |
 | `addMonths`, `addMonthsToDay`, `addDays`, `dayOf`, `monthOf` | Calendar arithmetic on months and days. |
 
+`ABOUT` holds one or two sentences on each of the four numbers of the runway
+page: `ABOUT.cash`, `ABOUT.netBurn`, `ABOUT.runway` and
+`ABOUT.revenueRunRate`. The page shows each sentence behind the info button
+of the number's card, and an app's own page passes one to the `info`
+attribute of a `StatCard` of `@elements/ui`.
+
 | Template | Import | Attributes |
 |---|---|---|
 | `<CashChart>` | `@elements/metrics-cash/templates/cash-chart` | `months`, `onMonth`, `currency` |
