@@ -1,4 +1,4 @@
-import { ForbiddenError, session } from "@elements/app";
+import { AuthError, ForbiddenError, session } from "@elements/app";
 import { CashMonth, IncomeMonth, MetricsCashAction } from "./models";
 
 /**
@@ -64,8 +64,8 @@ export function metricsCashOptions(): Required<MetricsCashOptions> {
  * nothing refuses, and so does no hook. The hook's answer is waited for,
  * so a hook that reads the user's roles from the database refuses before
  * anything is loaded. An error the hook throws is passed on unchanged.
- * With nobody signed in the package refuses with a ForbiddenError and does
- * not call the hook. The build sends each call to authorizeAsync and
+ * With nobody signed in the package throws an AuthError, which an app's
+ * guard sends to sign in, and does not call the hook. The build sends each call to authorizeAsync and
  * awaits it.
  *
  * @server
@@ -86,7 +86,7 @@ export async function authorizeAsync(action: MetricsCashAction): Promise<void> {
   // Nobody is signed in, so the package refuses and the hook is not asked:
   // a hook never decides for a request that has no user.
   if (!PUBLIC_ACTIONS.has(action) && !session.isLoggedIn()) {
-    throw new ForbiddenError();
+    throw new AuthError();
   }
 
   if (!hooks.authorize) {
