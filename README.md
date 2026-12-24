@@ -126,9 +126,9 @@ This `cashByMonth` counts every journal line of a cash account as cash in or
 cash out. The scaffold's function also leaves out a transfer between two cash
 accounts and counts money the owners paid in as an opening.
 
-The services scaffold shows this package in a full app:
-`apps/services/setup/packages.ts`, `apps/services/app/shared/metrics/cash.ts`
-and `apps/services/app/pages/metrics/runway/template.ehtml`.
+`elements scaffold show services` describes the services scaffold, which uses
+this package in `setup/packages.ts`, `app/shared/metrics/cash.ts` and
+`app/pages/metrics/runway/template.ehtml`.
 
 ## Exports
 
