@@ -1,6 +1,6 @@
 {
   name: "@elements/metrics-cash",
-  description: "Cash metrics for a company: cash on hand, net burn by month, runway in months, revenue run rate and the month cash flow turns positive, on one page with two charts.",
+  description: "Cash metrics for a company on one page. The page shows cash on hand, monthly burn, runway in months and revenue run rate, with two charts.",
   keywords: ["startup", "break even", "kpis", "dashboard", "finance", "profitability"],
   version: "0.1.0",
 
