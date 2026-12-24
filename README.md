@@ -56,6 +56,7 @@ export default function route(req: Request, res: Response) {
 ```
 
 ```ehtml app/pages/metrics/runway/template.ehtml
+import "#app/shared/styles/page.css";
 import type { RunwayData } from "@elements/metrics-cash/pages/runway";
 import { Runway } from "@elements/metrics-cash/pages/runway/template";
 
