@@ -1,3 +1,5 @@
+![The runway page: cash on hand, net burn, runway and revenue run rate, with charts of ending cash and net burn by month.](.github/metrics-cash.png)
+
 # @elements/metrics-cash
 
 Cash burn, runway and run rate for a company, with one page that shows them.
@@ -5,7 +7,13 @@ The app passes two hooks that return the months of cash and income from its
 books, and the package calls them on each page load. Money is an integer
 number of cents, a month is `"2026-08"` and a day `"2026-08-31"`.
 
-Its page: https://elements.dev/packages/@elements/metrics-cash
+Install [Elements](https://elements.dev), then add this package to your app:
+
+```bash Terminal
+elements install @elements/metrics-cash
+```
+
+Or tell your agent to add `@elements/metrics-cash` to your app.
 
 ## Integration
 
